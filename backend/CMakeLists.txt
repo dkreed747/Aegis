@@ -9,6 +9,7 @@ aegis_add_library(model
     src/core/SampleDispatcher.cpp
     src/core/SteadyMonotonicClock.cpp
     src/core/WallClock.cpp
+    src/health/DiscoveryInventory.cpp
     src/health/FreshnessPolicy.cpp
     src/health/HealthRegistry.cpp
     src/health/TopicHealthRecorder.cpp
@@ -39,6 +40,7 @@ aegis_add_library(config
 # never reach aegis-model or the API layer.
 aegis_add_library(ingest
   SOURCES
+    src/dds/BuiltinDiscoveryReader.cpp
     src/dds/DdsParticipant.cpp
     src/dds/ListeningReader.cpp
     src/dds/QosCatalog.cpp

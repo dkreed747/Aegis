@@ -20,6 +20,7 @@ if(AEGIS_BUILD_TESTS)
       core/GuidHash_test.cpp
       core/JsonWriter_test.cpp
       core/SampleQueue_test.cpp
+      health/DiscoveryInventory_test.cpp
       health/FreshnessPolicy_test.cpp
       health/TopicHealthRecorder_test.cpp
       state/BodyFrame_test.cpp
@@ -56,6 +57,7 @@ if(AEGIS_BUILD_DDS_TESTS)
     LABELS "dds;integration"
     DEPS aegis::ingest
     SOURCES
+      dds/BuiltinDiscovery_dds_test.cpp
       dds/ListeningReader_dds_test.cpp
       dds/UmaaTypeCatalog_dds_test.cpp)
 

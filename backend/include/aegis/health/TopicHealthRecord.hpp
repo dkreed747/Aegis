@@ -57,6 +57,9 @@ struct TopicHealthRecord {
   //! Discovery plus QoS compatibility succeeded.
   int32_t matchedWriterCount = 0;
   int32_t totalMatchCount = 0;
+  //! Writers DCPSPublication can see for this topic, matched or not. This
+  //! count disagreeing with matchedWriterCount is the QoS-mismatch diagnostic.
+  int32_t discoveredWriterCount = 0;
   //! Matched writers currently asserting liveliness. umaa-cpp conflates this
   //! with the above; they answer different questions and different faults.
   int32_t aliveWriterCount = 0;

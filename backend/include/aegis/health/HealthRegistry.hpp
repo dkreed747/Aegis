@@ -6,6 +6,7 @@
 #include <mutex>
 #include <vector>
 
+#include "aegis/health/DiscoveryInventory.hpp"
 #include "aegis/health/TopicHealthRecord.hpp"
 #include "aegis/health/TopicHealthRecorder.hpp"
 
@@ -20,9 +21,12 @@ class HealthRegistry {
  public:
   void add(std::shared_ptr<TopicHealthRecorder> recorder);
 
-  //! \brief One row per recorder. Discovery counts arrive in M4; until then
-  //! every row reports zero discovered writers.
-  std::vector<TopicHealthRecord> snapshotAll(uint64_t nowMonotonicNs) const;
+  //! \brief One row per recorder, plus -- when an inventory is supplied and
+  //! reportUnconfigured is set -- one configured:false row per discovered
+  //! topic no recorder covers. A debugging console must show what is on the
+  //! bus, not only what it was told to expect.
+  std::vector<TopicHealthRecord> snapshotAll(uint64_t nowMonotonicNs, const DiscoveryInventory* inventory = nullptr,
+                                             bool reportUnconfigured = false) const;
 
  private:
   mutable std::mutex mutex_;

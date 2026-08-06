@@ -97,9 +97,14 @@ grep -q '"liveness":"LIVE"' "${WORK}/snap.json" \
 
 writers="$(jsonNumber "${WORK}/snap.json" writers)"
 samples="$(jsonNumber "${WORK}/snap.json" samples)"
+discovered="$(jsonNumber "${WORK}/snap.json" discoveredWriters)"
 [ "${writers:-0}" -ge 1 ] || fail "expected >=1 matched writer, got '${writers}'"
 [ "${samples:-0}" -gt 0 ] || fail "expected >0 samples, got '${samples}'"
-echo "   ok: LIVE, writers=${writers}, samples=${samples}"
+# DCPSPublication discovery must see the sim's writer independently of
+# reader-side matching; zero here means the inventory is not wired.
+[ "${discovered:-0}" -ge 1 ] || fail "expected >=1 discovered writer, got '${discovered}'"
+grep -q 'LogReport' "${WORK}/snap.json" && fail "a LogReport writer is on the bus: the monitor is publishing"
+echo "   ok: LIVE, writers=${writers}, samples=${samples}, discovered=${discovered}"
 
 echo "== pose advances between snapshots"
 curl -sf "${BASE}/vehicles/${VEHICLE}/snapshot" > "${WORK}/a.json" || fail "snapshot A failed"

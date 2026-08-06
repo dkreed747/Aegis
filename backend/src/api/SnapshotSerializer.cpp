@@ -125,6 +125,8 @@ static void writeHealthArray(aegis::core::JsonWriter* writer, const aegis::state
       writer->writeInt(record.matchedWriterCount);
       writer->key("aliveWriters");
       writer->writeInt(record.aliveWriterCount);
+      writer->key("discoveredWriters");
+      writer->writeInt(record.discoveredWriterCount);
       writer->key("samples");
       writer->writeUInt(record.sampleCount);
       writer->key("lost");

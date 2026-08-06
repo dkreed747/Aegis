@@ -12,6 +12,7 @@
 #include "aegis/config/ConfigLoader.hpp"
 #include "aegis/core/SampleDispatcher.hpp"
 #include "aegis/core/SteadyMonotonicClock.hpp"
+#include "aegis/dds/BuiltinDiscoveryReader.hpp"
 #include "aegis/dds/DdsParticipant.hpp"
 #include "aegis/health/HealthRegistry.hpp"
 #include "aegis/health/TopicHealthRecorder.hpp"
@@ -135,7 +136,13 @@ int main(int argc, char** argv) {
   }
 
   std::shared_ptr<aegis::health::HealthRegistry> healthRegistry = std::make_shared<aegis::health::HealthRegistry>();
-  store->setHealthProvider([healthRegistry, clock]() { return healthRegistry->snapshotAll(clock->nowNanos()); });
+  std::shared_ptr<aegis::health::DiscoveryInventory> inventory = std::make_shared<aegis::health::DiscoveryInventory>();
+  const bool discoveryEnabled = config.health.discovery.enabled;
+  const bool reportUnconfigured = config.health.discovery.reportUnconfiguredTopics;
+  store->setHealthProvider([healthRegistry, clock, inventory, discoveryEnabled, reportUnconfigured]() {
+    return healthRegistry->snapshotAll(clock->nowNanos(), discoveryEnabled ? inventory.get() : nullptr,
+                                       reportUnconfigured);
+  });
 
   aegis::core::SampleDispatcher dispatcher(clock, std::chrono::milliseconds(config.dispatch.tickMs));
   dispatcher.setTickHandler([store](uint64_t nowNs) { store->flush(nowNs); });
@@ -166,8 +173,16 @@ int main(int argc, char** argv) {
     runtimes.push_back(std::move(runtime));
   }
 
+  std::unique_ptr<aegis::dds::BuiltinDiscoveryReader> discovery;
+  if (discoveryEnabled) {
+    discovery = std::make_unique<aegis::dds::BuiltinDiscoveryReader>(&participant, &dispatcher, clock, inventory.get());
+  }
+
   for (std::unique_ptr<aegis::umaa::ITopicRuntime>& runtime : runtimes) {
     runtime->start();
+  }
+  if (discovery != nullptr) {
+    discovery->start();
   }
   dispatcher.start();
 
@@ -198,6 +213,9 @@ int main(int argc, char** argv) {
   if (server.bindToPort() < 0) {
     std::cerr << "aegisd: failed to bind " << config.api.bind << ":" << config.api.port << std::endl;
     dispatcher.stop();
+    if (discovery != nullptr) {
+      discovery->stop();
+    }
     for (auto it = runtimes.rbegin(); it != runtimes.rend(); ++it) {
       (*it)->stop();
     }
@@ -219,6 +237,9 @@ int main(int argc, char** argv) {
     httpThread.join();
   }
   dispatcher.stop();
+  if (discovery != nullptr) {
+    discovery->stop();
+  }
   for (auto it = runtimes.rbegin(); it != runtimes.rend(); ++it) {
     (*it)->stop();
   }

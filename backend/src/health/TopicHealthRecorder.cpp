@@ -71,6 +71,8 @@ void TopicHealthRecorder::markUnsupportedType() { unsupportedType_.store(true, s
 
 const std::string& TopicHealthRecorder::channelId() const { return channelId_; }
 
+const std::string& TopicHealthRecorder::topicName() const { return topicName_; }
+
 TopicHealthRecord TopicHealthRecorder::snapshot(uint64_t nowMonotonicNs, int32_t discoveredWriterCount) const {
   TopicHealthRecord record;
   record.channelId = channelId_;
@@ -114,6 +116,7 @@ TopicHealthRecord TopicHealthRecorder::snapshot(uint64_t nowMonotonicNs, int32_t
   if (unsupportedType_.load(std::memory_order_relaxed)) {
     record.liveness = TopicLiveness::UNSUPPORTED_TYPE;
   }
+  record.discoveredWriterCount = discoveredWriterCount;
   record.liveness = evaluateLiveness(record, nowMonotonicNs, discoveredWriterCount);
   return record;
 }

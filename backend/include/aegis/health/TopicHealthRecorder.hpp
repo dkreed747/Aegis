@@ -48,6 +48,7 @@ class TopicHealthRecorder : public core::IReaderEvents {
   TopicHealthRecord snapshot(uint64_t nowMonotonicNs, int32_t discoveredWriterCount) const;
 
   const std::string& channelId() const;
+  const std::string& topicName() const;
   void markUnsupportedType();
 
  private:
