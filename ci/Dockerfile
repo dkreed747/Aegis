@@ -13,7 +13,10 @@
 #   - scripts/stage-runtime.sh reproduces the runtime PREFIX locally so the
 #     shared-library closure can be validated without Docker.
 
-ARG BASE_IMAGE=gitlab.bongo-barley.ts.net/poseidon/utility/development-containers/umaa-cyclone-cpp:latest
+# Includes the registry port: the GitLab container registry listens on :5050,
+# and CI passes the same value via --build-arg. `docker compose build` uses
+# this default, so it has to be correct on its own.
+ARG BASE_IMAGE=gitlab.bongo-barley.ts.net:5050/poseidon/utility/development-containers/umaa-cyclone-cpp:latest
 ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi10/ubi-minimal:latest
 
 # ============================================================================

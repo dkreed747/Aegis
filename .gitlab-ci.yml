@@ -20,6 +20,20 @@ variables:
   GIT_SUBMODULE_FORCE_HTTPS: "true"
   PACKAGE_NAME: "aegis"
 
+  # The runner clones as one uid and the job script runs as the dev image's
+  # user, so git refuses the working copy with "detected dubious ownership".
+  # Set via GIT_CONFIG_* rather than `git config --global` in a before_script:
+  # it needs no writable HOME, applies to every job including any added later,
+  # and cannot be clobbered by a job-level before_script.
+  #
+  # The value is "*" rather than ${CI_PROJECT_DIR} deliberately. The ownership
+  # check protects a developer's machine from a repo someone else planted; in a
+  # single-use CI container holding exactly one freshly cloned repo it protects
+  # nothing, and a literal avoids depending on nested variable expansion.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: "safe.directory"
+  GIT_CONFIG_VALUE_0: "*"
+
 workflow:
   rules:
     - if: '$CI_COMMIT_TAG'
@@ -36,7 +50,7 @@ lint:format:
     GIT_SUBMODULE_STRATEGY: none
   script:
     - git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/'
-        | xargs clang-format --style=file --dry-run --Werror
+        | xargs -r clang-format --style=file --dry-run --Werror
 
 lint:xml:
   extends: .dev_image
@@ -178,6 +192,11 @@ verify:runtime:
   image:
     name: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
     entrypoint: [""]
+  variables:
+    # The runtime image has no git -- that is the point of ubi-minimal -- so the
+    # runner's checkout step would fail before the script ever ran. Nothing here
+    # needs the repo: everything under test is baked into the image.
+    GIT_STRATEGY: none
   script:
     - /opt/aegis/bin/aegisd --version
     # No unresolved shared objects: proves collect-runtime-libs.sh caught the
@@ -194,6 +213,7 @@ verify:e2e:
     name: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
     entrypoint: [""]
   variables:
+    GIT_STRATEGY: none   # no git in the runtime image; see verify:runtime
     CYCLONEDDS_URI: "file:///etc/aegis/cyclonedds-loopback.xml"
   script:
     - /opt/aegis/bin/e2e-smoke.sh
