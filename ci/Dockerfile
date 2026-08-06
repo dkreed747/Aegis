@@ -60,7 +60,7 @@ RUN microdnf install -y --nodocs shadow-utils libuuid \
     && mkdir -p /etc/aegis
 
 COPY --from=backend-build /opt/aegis /opt/aegis
-COPY config/aegis.yml config/AEGIS_QOS_PROFILES.xml config/log4cxx.xml /etc/aegis/
+COPY config/aegis.yml config/log4cxx.xml /etc/aegis/
 COPY config/cyclonedds-container.xml config/cyclonedds-loopback.xml /etc/aegis/
 # The CI e2e smoke test runs inside this image and needs the loopback profile.
 COPY ci/scripts/e2e-smoke.sh /opt/aegis/bin/e2e-smoke.sh

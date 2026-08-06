@@ -25,6 +25,12 @@ if(AEGIS_BUILD_TESTS)
       state/StateStore_test.cpp
       api/SnapshotSerializer_test.cpp)
 
+  aegis_add_test(aegis-config-test
+    LABELS "unit"
+    DEPS aegis::config
+    SOURCES
+      config/ConfigLoader_test.cpp)
+
   # UMAA translation tests: they construct UMAA samples in memory and assert on
   # a MockStateSink. No participant, no discovery, no network -- so the bulk of
   # UMAA field-mapping coverage runs in milliseconds and cannot flake.

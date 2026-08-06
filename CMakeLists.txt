@@ -72,7 +72,7 @@ endif()
 # umaa-cpp copies CYCLONE_QOS_PROFILES.xml and log4cxx.xml to ${CMAKE_BINARY_DIR}
 # root, which in this superbuild is Aegis's build/. Stage Aegis config under
 # build/config/ so the two cannot collide.
-foreach(_cfg aegis.yml AEGIS_QOS_PROFILES.xml cyclonedds-loopback.xml log4cxx.xml)
+foreach(_cfg aegis.yml cyclonedds-loopback.xml log4cxx.xml)
   configure_file(config/${_cfg} ${CMAKE_BINARY_DIR}/config/${_cfg} COPYONLY)
 endforeach()
 
@@ -81,7 +81,6 @@ add_subdirectory(backend)
 if(AEGIS_INSTALL)
   install(FILES
       config/aegis.yml
-      config/AEGIS_QOS_PROFILES.xml
       config/cyclonedds-loopback.xml
       config/log4cxx.xml
     DESTINATION ${CMAKE_INSTALL_DATADIR}/aegis/config COMPONENT runtime)

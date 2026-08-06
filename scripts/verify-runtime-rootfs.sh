@@ -55,7 +55,6 @@ echo "== populating exactly as ci/Dockerfile COPYs"
 cp -a "${ROOT}/stage/opt/aegis" "${ROOTFS}/opt/aegis"
 mkdir -p "${ROOTFS}/etc/aegis"
 cp "${ROOT}/config/aegis.yml" \
-   "${ROOT}/config/AEGIS_QOS_PROFILES.xml" \
    "${ROOT}/config/log4cxx.xml" \
    "${ROOT}/config/cyclonedds-container.xml" \
    "${ROOT}/config/cyclonedds-loopback.xml" \

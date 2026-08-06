@@ -16,6 +16,16 @@ aegis_add_library(model
   PUBLIC_DEPS
     Threads::Threads)
 
+# aegis-config keeps yaml-cpp out of aegis-model: only the loader .cpp sees
+# the parser, so a yaml-cpp upgrade can never ripple into the state model.
+aegis_add_library(config
+  SOURCES
+    src/config/ConfigLoader.cpp
+  PUBLIC_DEPS
+    aegis::model
+  PRIVATE_DEPS
+    yaml-cpp::yaml-cpp)
+
 # aegis-ingest is everything that includes dds/dds.hpp or a UMAA header.
 # umaa-cpp is linked PUBLIC only from here, so its ~30 flat include directories
 # never reach aegis-model or the API layer.
@@ -45,7 +55,7 @@ aegis_add_library(http
     cpp-httplib)
 
 add_executable(aegisd apps/aegisd/main.cpp)
-target_link_libraries(aegisd PRIVATE aegis::ingest aegis::http)
+target_link_libraries(aegisd PRIVATE aegis::config aegis::ingest aegis::http)
 
 if(AEGIS_BUILD_TOOLS)
   # Tools use the flat "clients/Name.hpp" include style per CLAUDE.md.

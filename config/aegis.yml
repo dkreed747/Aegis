@@ -12,14 +12,10 @@
 aegis:
   domain_id: 0
 
-  qos:
-    file: config/AEGIS_QOS_PROFILES.xml
-    default_profile: "Aegis_QoS_Library::Aegis_Monitor_Profile"
-    late_join_profile: "Aegis_QoS_Library::Aegis_LateJoin_Profile"
-
-  dispatch:
-    queue_capacity: 1024
-    tick_ms: 250
+  # QoS is deliberately not configurable: aegis::dds::QosCatalog is the single
+  # source of truth, with the reasoning per policy documented in its header.
+  # The drain/flush tick derives from api.publish_hz; an optional
+  # dispatch.tick_ms key overrides it.
 
   api:
     bind: "127.0.0.1"   # the container CMD overrides this to 0.0.0.0
@@ -79,5 +75,13 @@ aegis:
 
     - id: SASConfig
       type: "UMAA::SEM::SASConfig::SASConfigReportType"
+      stale_after_s: 30.0
+      late_join: true
+
+    # ObjectiveType instances (name + specializationTopic) travel on this set
+    # element topic; Aegis consumes it as a passive pool keyed by objectiveID
+    # so objective specialization discovery stays a runtime property of the bus.
+    - id: ObjectivePool
+      type: "UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement"
       stale_after_s: 30.0
       late_join: true
