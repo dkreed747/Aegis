@@ -13,6 +13,8 @@ export interface SessionSlice {
   health: HealthDoc | null;
   clockSkewMs: number;
   sessionStartMs: number | null;
+  replayAvailable: boolean;
+  setReplayAvailable: (replayAvailable: boolean) => void;
   setConnState: (connState: ConnState) => void;
   setHello: (hello: ParsedHello, clockSkewMs: number, sessionStartMs: number) => void;
   setVehicles: (vehicles: VehicleRow[]) => void;
@@ -36,6 +38,9 @@ export const createSessionSlice: StateCreator<
   health: null,
   clockSkewMs: 0,
   sessionStartMs: null,
+  replayAvailable: false,
+  setReplayAvailable: (replayAvailable) =>
+    set((state) => (state.replayAvailable === replayAvailable ? state : { replayAvailable })),
   setConnState: (connState) =>
     set((state) => (state.connState === connState ? state : { connState })),
   setHello: (hello, clockSkewMs, sessionStartMs) => set({ hello, clockSkewMs, sessionStartMs }),
@@ -43,5 +48,6 @@ export const createSessionSlice: StateCreator<
   setSelectedVehicleId: (selectedVehicleId) => set({ selectedVehicleId }),
   setConfig: (config) => set({ config }),
   setHealth: (health) => set({ health }),
-  clearSession: () => set({ hello: null, health: null, sessionStartMs: null }),
+  clearSession: () =>
+    set({ hello: null, health: null, sessionStartMs: null, replayAvailable: false }),
 });

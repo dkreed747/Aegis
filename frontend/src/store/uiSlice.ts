@@ -17,6 +17,10 @@ export interface UiSlice {
   toggleTheme: () => void;
   mode: ConsoleMode;
   setMode: (mode: ConsoleMode) => void;
+  playing: boolean;
+  togglePlaying: () => void;
+  playPct: number;
+  setPlayPct: (pct: number) => void;
   popover: PopoverId | null;
   setPopover: (popover: PopoverId | null) => void;
   toast: ToastState | null;
@@ -48,7 +52,11 @@ export const createUiSlice: StateCreator<
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
   mode: 'live',
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set((state) => (state.mode === mode ? state : { mode, playing: false })),
+  playing: false,
+  togglePlaying: () => set((state) => ({ playing: !state.playing })),
+  playPct: 0,
+  setPlayPct: (pct) => set({ playPct: Math.min(100, Math.max(0, pct)) }),
   popover: null,
   setPopover: (popover) => set((state) => (state.popover === popover ? state : { popover })),
   toast: null,

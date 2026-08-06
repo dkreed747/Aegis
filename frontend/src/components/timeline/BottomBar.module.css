@@ -18,39 +18,6 @@
   min-width: 56px;
 }
 
-.track {
-  flex: 1;
-  position: relative;
-  height: 14px;
-}
-
-.rail {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--btn);
-}
-
-.fill {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: var(--green);
-}
-
-.playhead {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  width: 2px;
-  height: 10px;
-  background: var(--green);
-}
-
 .channelsBtn {
   flex: none;
   display: flex;

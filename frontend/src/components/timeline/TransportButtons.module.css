@@ -1,0 +1,37 @@
+.group {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--btn);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--btn-hover);
+  color: var(--text);
+}
+
+.play {
+  color: var(--text);
+}
+
+.play:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.btn:disabled {
+  color: var(--faint);
+  cursor: default;
+}

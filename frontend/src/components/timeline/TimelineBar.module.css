@@ -1,0 +1,64 @@
+.track {
+  flex: 1;
+  position: relative;
+  height: 14px;
+  cursor: pointer;
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.rail {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--btn);
+}
+
+.liveFill {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--green);
+}
+
+.livePlayhead {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 2px;
+  height: 10px;
+  background: var(--green);
+}
+
+.fill {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 2px;
+  background: var(--green);
+}
+
+.playhead {
+  position: absolute;
+  top: 2px;
+  width: 2px;
+  height: 10px;
+  background: var(--green);
+}
+
+.emptyLabel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  color: var(--muted);
+}

@@ -30,6 +30,7 @@ export const useStore = create<StoreState>()(
       partialize: (state) => ({
         theme: state.theme,
         mode: state.mode,
+        playPct: state.playPct,
         railOpen: state.railOpen,
         drawerOpen: state.drawerOpen,
         chan: state.chan,

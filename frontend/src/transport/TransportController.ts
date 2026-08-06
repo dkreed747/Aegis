@@ -2,13 +2,15 @@ import type { StoreApi } from 'zustand';
 
 import type { StoreState } from '@/store';
 import { useStore } from '@/store';
+import type { ConsoleMode } from '@/store/uiSlice';
 import { breadcrumbs } from '@/telemetry/breadcrumb';
 import type { BreadcrumbAccumulator } from '@/telemetry/breadcrumb';
 import { telemetryBus } from '@/telemetry/TelemetryBus';
 import type { TelemetryBus } from '@/telemetry/TelemetryBus';
 import { reduceConnection } from '@/transport/ConnectionMachine';
 import type { ConnEffect, ConnEventType, ConnState } from '@/transport/ConnectionMachine';
-import type { DataSource } from '@/transport/DataSource';
+import type { DataSource, TransportNotice } from '@/transport/DataSource';
+import { ReplayDataSource } from '@/transport/ReplayDataSource';
 import { SseDataSource } from '@/transport/SseDataSource';
 import { historyChannelValues, parseHello } from '@/transport/wire';
 import type { HelloRaw, ParsedHello } from '@/transport/wire';
@@ -19,26 +21,31 @@ const WATCHDOG_TICKS = 5;
 
 export interface TransportControllerDeps {
   source: DataSource;
+  replaySource?: DataSource;
   bus: TelemetryBus;
   store: StoreApi<StoreState>;
   crumbs?: BreadcrumbAccumulator;
 }
 
 export class TransportController {
-  private readonly source: DataSource;
+  private readonly liveSource: DataSource;
+  private readonly replaySource: DataSource;
   private readonly bus: TelemetryBus;
   private readonly store: StoreApi<StoreState>;
   private readonly crumbs: BreadcrumbAccumulator;
 
+  private activeSource: DataSource;
   private connState: ConnState = 'idle';
   private hello: ParsedHello | null = null;
   private watchdogId: number | null = null;
   private pollId: number | null = null;
-  private readonly unsubscribers: (() => void)[] = [];
+  private readonly sourceUnsubscribers: (() => void)[] = [];
   private started = false;
 
   constructor(deps: TransportControllerDeps) {
-    this.source = deps.source;
+    this.liveSource = deps.source;
+    this.replaySource = deps.replaySource ?? new ReplayDataSource();
+    this.activeSource = this.liveSource;
     this.bus = deps.bus;
     this.store = deps.store;
     this.crumbs = deps.crumbs ?? breadcrumbs;
@@ -49,38 +56,19 @@ export class TransportController {
       return;
     }
     this.started = true;
-    this.unsubscribers.push(
-      this.source.on('open', () => {
-        this.dispatch('ES_OPEN');
-      }),
-      this.source.on('hello', (raw) => {
-        this.onHello(raw as HelloRaw);
-      }),
-      this.source.on('tick', (tick) => {
-        this.bus.pushTick(tick);
-        this.crumbs.push(this.bus.latestPose.lat, this.bus.latestPose.lon, tick.t);
-        this.resetWatchdog();
-        this.dispatch('TICK');
-      }),
-      this.source.on('state', (doc) => {
-        this.store.getState().applyStateEvent(doc);
-      }),
-      this.source.on('health', (event) => {
-        this.store.getState().setHealth(event.health);
-      }),
-      this.source.on('error', () => {
-        this.clearWatchdog();
-        this.dispatch('ES_ERROR');
-      }),
-    );
+    const mode = this.store.getState().mode;
+    this.activeSource = mode === 'replay' ? this.replaySource : this.liveSource;
+    this.attachActiveSource();
     void this.refreshConfig();
     void this.refreshVehicles();
-    this.pollId = window.setInterval(() => {
-      void this.refreshVehicles();
-    }, VEHICLE_POLL_MS);
-    const selectedId = this.store.getState().selectedVehicleId;
-    if (selectedId !== null) {
-      this.selectVehicle(selectedId);
+    if (mode === 'replay') {
+      this.connectReplay();
+    } else {
+      this.startVehiclePoll();
+      const selectedId = this.store.getState().selectedVehicleId;
+      if (selectedId !== null) {
+        this.selectVehicle(selectedId);
+      }
     }
   }
 
@@ -89,22 +77,108 @@ export class TransportController {
       return;
     }
     this.dispatch('DISCONNECT');
-    if (this.pollId !== null) {
-      window.clearInterval(this.pollId);
-      this.pollId = null;
-    }
-    for (const unsubscribe of this.unsubscribers) {
-      unsubscribe();
-    }
-    this.unsubscribers.length = 0;
+    this.stopVehiclePoll();
+    this.detachActiveSource();
     this.started = false;
+  }
+
+  setMode(mode: ConsoleMode): void {
+    const state = this.store.getState();
+    if (state.mode === mode) {
+      return;
+    }
+    state.setMode(mode);
+    if (!this.started) {
+      return;
+    }
+    this.dispatch('DISCONNECT');
+    this.stopVehiclePoll();
+    this.detachActiveSource();
+    this.activeSource = mode === 'replay' ? this.replaySource : this.liveSource;
+    this.attachActiveSource();
+    if (mode === 'replay') {
+      this.connectReplay();
+    } else {
+      void this.refreshConfig();
+      void this.refreshVehicles();
+      this.startVehiclePoll();
+      const selectedId = this.store.getState().selectedVehicleId;
+      if (selectedId !== null) {
+        this.selectVehicle(selectedId);
+      }
+    }
   }
 
   selectVehicle(id: string): void {
     this.dispatch('DISCONNECT');
     this.store.getState().setSelectedVehicleId(id);
     this.dispatch('CONNECT');
-    this.source.connect(id);
+    this.activeSource.connect(id);
+  }
+
+  private connectReplay(): void {
+    this.dispatch('CONNECT');
+    this.activeSource.connect(this.store.getState().selectedVehicleId ?? '');
+  }
+
+  private attachActiveSource(): void {
+    const source = this.activeSource;
+    this.sourceUnsubscribers.push(
+      source.on('open', () => {
+        this.dispatch('ES_OPEN');
+      }),
+      source.on('hello', (raw) => {
+        this.onHello(raw as HelloRaw);
+      }),
+      source.on('tick', (tick) => {
+        this.bus.pushTick(tick);
+        this.crumbs.push(this.bus.latestPose.lat, this.bus.latestPose.lon, tick.t);
+        this.resetWatchdog();
+        this.dispatch('TICK');
+      }),
+      source.on('state', (doc) => {
+        this.store.getState().applyStateEvent(doc);
+      }),
+      source.on('health', (event) => {
+        this.store.getState().setHealth(event.health);
+      }),
+      source.on('error', () => {
+        this.clearWatchdog();
+        this.dispatch('ES_ERROR');
+      }),
+      source.on('transport', (notice) => {
+        this.onTransportNotice(notice);
+      }),
+    );
+  }
+
+  private detachActiveSource(): void {
+    for (const unsubscribe of this.sourceUnsubscribers) {
+      unsubscribe();
+    }
+    this.sourceUnsubscribers.length = 0;
+  }
+
+  private startVehiclePoll(): void {
+    if (this.pollId !== null) {
+      return;
+    }
+    this.pollId = window.setInterval(() => {
+      void this.refreshVehicles();
+    }, VEHICLE_POLL_MS);
+  }
+
+  private stopVehiclePoll(): void {
+    if (this.pollId !== null) {
+      window.clearInterval(this.pollId);
+      this.pollId = null;
+    }
+  }
+
+  private onTransportNotice(notice: TransportNotice): void {
+    if (notice.type === 'noRecordings') {
+      this.store.getState().setReplayAvailable(false);
+    }
   }
 
   private dispatch(event: ConnEventType): void {
@@ -123,7 +197,7 @@ export class TransportController {
       void this.resync();
     } else {
       this.clearWatchdog();
-      this.source.disconnect();
+      this.activeSource.disconnect();
       this.bus.clear();
       this.crumbs.clear();
       this.hello = null;
@@ -159,7 +233,7 @@ export class TransportController {
       return;
     }
     try {
-      const snapshot = await this.source.fetchSnapshot(vehicleId);
+      const snapshot = await this.activeSource.fetchSnapshot(vehicleId);
       this.bus.seedPose(snapshot.pose);
       if (snapshot.pose != null) {
         this.crumbs.push(
@@ -188,7 +262,7 @@ export class TransportController {
       const history =
         ids.length === 0
           ? null
-          : await this.source.fetchHistory(vehicleId, { ids, points: 600, agg: 'minmax' });
+          : await this.activeSource.fetchHistory(vehicleId, { ids, points: 600, agg: 'minmax' });
       if (history !== null) {
         for (const channel of history.channels) {
           this.bus.seedChannel(channel.id, channel.t, historyChannelValues(channel));
@@ -201,7 +275,7 @@ export class TransportController {
 
   private async refreshConfig(): Promise<void> {
     try {
-      this.store.getState().setConfig(await this.source.fetchConfig());
+      this.store.getState().setConfig(await this.activeSource.fetchConfig());
     } catch {
       // Retried on the next hello; boot without config keeps defaults.
     }
@@ -209,7 +283,7 @@ export class TransportController {
 
   private async refreshVehicles(): Promise<void> {
     try {
-      const doc = await this.source.fetchVehicles();
+      const doc = await this.activeSource.fetchVehicles();
       const state = this.store.getState();
       state.setVehicles(doc.vehicles);
       if (state.selectedVehicleId === null) {
@@ -252,6 +326,7 @@ let controller: TransportController | null = null;
 export function getTransportController(): TransportController {
   controller ??= new TransportController({
     source: new SseDataSource(),
+    replaySource: new ReplayDataSource(),
     bus: telemetryBus,
     store: useStore,
   });

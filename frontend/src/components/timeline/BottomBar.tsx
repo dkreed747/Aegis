@@ -4,6 +4,8 @@ import { ChannelsDrawer } from '@/components/channels/ChannelsDrawer';
 import { CaretDown, CaretUp, ChartLine } from '@/components/common/Icon';
 import styles from '@/components/timeline/BottomBar.module.css';
 import { LiveChip } from '@/components/timeline/LiveChip';
+import { TimelineBar } from '@/components/timeline/TimelineBar';
+import { TransportButtons } from '@/components/timeline/TransportButtons';
 import { fmtClockZ } from '@/lib/format';
 import { useStore } from '@/store';
 
@@ -26,26 +28,24 @@ function SkewedClock() {
 }
 
 export function BottomBar() {
+  const mode = useStore((state) => state.mode);
   const connState = useStore((state) => state.connState);
   const sessionStartMs = useStore((state) => state.sessionStartMs);
   const drawerOpen = useStore((state) => state.drawerOpen);
   const toggleDrawer = useStore((state) => state.toggleDrawer);
 
-  const hasSession = connState === 'live' || connState === 'stalled';
+  // TODO(aegis-#2): in REPLAY the labels track the recording extent once a real ReplayDataSource lands.
+  const isReplay = mode === 'replay';
 
   return (
     <div className={styles.bar}>
       <div className={styles.row}>
-        <LiveChip connState={connState} />
+        {isReplay ? <TransportButtons /> : <LiveChip connState={connState} />}
         <span className={styles.timeLabel}>
-          {sessionStartMs === null ? EM_DASH : fmtClockZ(sessionStartMs)}
+          {isReplay || sessionStartMs === null ? EM_DASH : fmtClockZ(sessionStartMs)}
         </span>
-        <div className={styles.track}>
-          <div className={styles.rail} />
-          {hasSession && <div className={styles.fill} />}
-          {hasSession && <div className={styles.playhead} />}
-        </div>
-        <SkewedClock />
+        <TimelineBar />
+        {isReplay ? <span className={styles.timeLabel}>{EM_DASH}</span> : <SkewedClock />}
         <button type="button" className={styles.channelsBtn} onClick={toggleDrawer}>
           <ChartLine size={12} /> Channels
           {drawerOpen ? <CaretDown size={10} /> : <CaretUp size={10} />}

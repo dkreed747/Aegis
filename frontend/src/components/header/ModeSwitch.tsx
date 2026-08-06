@@ -1,6 +1,7 @@
 import styles from '@/components/header/ModeSwitch.module.css';
 import { useStore } from '@/store';
 import type { ConsoleMode } from '@/store/uiSlice';
+import { getTransportController } from '@/transport/TransportController';
 
 const MODES: { mode: ConsoleMode; label: string }[] = [
   { mode: 'live', label: 'LIVE' },
@@ -9,7 +10,6 @@ const MODES: { mode: ConsoleMode; label: string }[] = [
 
 export function ModeSwitch() {
   const mode = useStore((state) => state.mode);
-  const setMode = useStore((state) => state.setMode);
 
   return (
     <div className={styles.group}>
@@ -19,7 +19,7 @@ export function ModeSwitch() {
           type="button"
           className={entry.mode === mode ? `${styles.segment} ${styles.segmentOn}` : styles.segment}
           onClick={() => {
-            setMode(entry.mode);
+            getTransportController().setMode(entry.mode);
           }}
         >
           {entry.label}
