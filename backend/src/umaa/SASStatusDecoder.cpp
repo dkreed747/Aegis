@@ -36,7 +36,7 @@ void SASStatusDecoder::operator()(const ::UMAA::SEM::SASStatus::SASStatusReportT
   status.sourceEpochNs = toEpochNanos(sample.timeStamp());
   status.state = activationStateWord(sample.currentState());
 
-  sink->applySasStatus(vehicleFromServiceSource(sample.source()), toGuid(sample.source().id()), status);
+  sink->applySasStatus(vehicleFromSource(sample.source()), toGuid(sample.source().id()), status);
 }
 
 }  // namespace aegis::umaa

@@ -16,12 +16,12 @@ int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp) {
   return (static_cast<int64_t>(timestamp.seconds()) * kNanosPerSecond) + static_cast<int64_t>(timestamp.nanoseconds());
 }
 
-state::VehicleId vehicleFromSaSource(const ::UMAA::Common::IdentifierType& source) {
-  return state::VehicleId(toGuid(source.id()), toGuid(source.parentID()));
-}
-
-state::VehicleId vehicleFromServiceSource(const ::UMAA::Common::IdentifierType& source) {
-  return state::VehicleId(toGuid(source.parentID()));
+state::VehicleId vehicleFromSource(const ::UMAA::Common::IdentifierType& source) {
+  const core::Guid parent = toGuid(source.parentID());
+  if (!parent.isNil()) {
+    return state::VehicleId(parent);
+  }
+  return state::VehicleId(toGuid(source.id()));
 }
 
 }  // namespace aegis::umaa

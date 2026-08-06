@@ -22,7 +22,7 @@ void SpeedDecoder::operator()(const ::UMAA::SA::SpeedStatus::SpeedReportType& sa
   }
   // speedThroughAir is deliberately ignored: this is a UUV console.
 
-  sink->applySpeed(vehicleFromSaSource(sample.source()), speed);
+  sink->applySpeed(vehicleFromSource(sample.source()), speed);
 }
 
 }  // namespace aegis::umaa

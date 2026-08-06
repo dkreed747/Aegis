@@ -77,6 +77,7 @@ if(AEGIS_BUILD_TESTS)
       umaa/SASStatusDecoder_test.cpp
       umaa/SpecializationRegistry_test.cpp
       umaa/SpeedDecoder_test.cpp
+      umaa/UmaaIdentity_test.cpp
       umaa/UmaaTypeCatalog_test.cpp
       umaa/VelocityDecoder_test.cpp
       umaa/WaterZoneHandler_test.cpp

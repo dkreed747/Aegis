@@ -25,7 +25,22 @@ TEST(GuidTest, FormatsCanonicalDashedLowercaseHex) {
 
   // THEN: dashes fall after bytes 4, 6, 8 and 10 and hex is lowercase
   EXPECT_EQ(text, "7f3a1c02-9b4e-4d21-a0f5-1122334455aa");
-  EXPECT_EQ(guid.toShortString(), "7f3a1c02");
+  EXPECT_EQ(guid.toShortString(), "7f3a55aa");
+}
+
+TEST(GuidTest, ShortStringKeepsTailEntropyForStructuredIdentifiers) {
+  // GIVEN: an identifier whose entropy is entirely in the trailing bytes, as
+  // autopilot's platform_id 00000000-0000-0000-0000-00000000c0fe is
+  const aegis::core::Guid::Bytes bytes = {0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+                                          0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0xc0U, 0xfeU};
+  const aegis::core::Guid guid(bytes);
+
+  // WHEN: the short label is formed
+  const std::string shortText = guid.toShortString();
+
+  // THEN: it is distinguishable from the nil GUID rather than all zeros
+  EXPECT_EQ(shortText, "0000c0fe");
+  EXPECT_NE(shortText, aegis::core::Guid().toShortString());
 }
 
 TEST(GuidTest, PreservesHighBitBytesWithoutInterpretingRfc4122Bits) {

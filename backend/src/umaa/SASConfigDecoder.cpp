@@ -30,7 +30,7 @@ void SASConfigDecoder::operator()(const ::UMAA::SEM::SASConfig::SASConfigReportT
   config.nameUri = sample.name();
   config.autoOffMode = autoOffModeWord(sample.autoOffMode());
 
-  sink->applySasConfig(vehicleFromServiceSource(sample.source()), toGuid(sample.source().id()), config);
+  sink->applySasConfig(vehicleFromSource(sample.source()), toGuid(sample.source().id()), config);
 }
 
 }  // namespace aegis::umaa

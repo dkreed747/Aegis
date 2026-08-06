@@ -66,7 +66,7 @@ ConditionalReportRuntime::ConditionalReportRuntime(const config::TopicSpec& spec
           }
         }
         if (composer != nullptr) {
-          composer->updateConditionals(vehicleFromServiceSource(report.source()), std::move(refs.value()));
+          composer->updateConditionals(vehicleFromSource(report.source()), std::move(refs.value()));
         }
       });
 }

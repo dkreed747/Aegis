@@ -22,7 +22,7 @@ void VelocityDecoder::operator()(const ::UMAA::SA::VelocityStatus::VelocityRepor
   velocity.pitchRateDps = sample.attitudeRate().pitchRate() * kRadiansToDegrees;
   velocity.yawRateDps = sample.attitudeRate().yawRate() * kRadiansToDegrees;
 
-  sink->applyVelocity(vehicleFromSaSource(sample.source()), velocity);
+  sink->applyVelocity(vehicleFromSource(sample.source()), velocity);
 }
 
 }  // namespace aegis::umaa

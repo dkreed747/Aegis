@@ -144,6 +144,23 @@ TEST(StateStoreTest, DerivesADisplayNameWhenUmaaSuppliesNone) {
   EXPECT_EQ(store.snapshot()->vehicleViews.at(vehicle)->displayName, "UUV-7f000000");
 }
 
+TEST(StateStoreTest, FallbackNameSurvivesAnIdentifierWithLeadingZeroBytes) {
+  // GIVEN: a vehicle whose GUID carries its entropy in the trailing bytes
+  aegis::core::Guid::Bytes bytes{};
+  bytes[14] = 0xc0U;
+  bytes[15] = 0xfeU;
+  const aegis::state::VehicleId vehicle{aegis::core::Guid(bytes)};
+  std::shared_ptr<aegis::test::MockMonotonicClock> clock = std::make_shared<aegis::test::MockMonotonicClock>();
+  aegis::state::StateStore store(clock);
+
+  // WHEN: it is first seen and the fallback display name is derived
+  store.applyPose(vehicle, makePose(42.0, kNanosPerSecond));
+  store.flush(kNanosPerSecond);
+
+  // THEN: the name distinguishes it rather than collapsing to all zeros
+  EXPECT_EQ(store.snapshot()->vehicleViews.at(vehicle)->displayName, "UUV-0000c0fe");
+}
+
 TEST(StateStoreTest, PrefersAConfiguredDisplayName) {
   // GIVEN: a vehicle with a configured alias
   std::shared_ptr<aegis::test::FakeMonotonicClock> clock = std::make_shared<aegis::test::FakeMonotonicClock>();

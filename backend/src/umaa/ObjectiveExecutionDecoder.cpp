@@ -25,7 +25,7 @@ void ObjectiveExecutionDecoder::operator()(
   objective.missionId = missionId;
   objective.objectiveId = objectiveId;
   objective.taskId = taskId;
-  objective.vehicle = vehicleFromServiceSource(sample.source());
+  objective.vehicle = vehicleFromSource(sample.source());
   objective.stateWord = taskStateWord(sample.state());
   objective.feedback = sample.feedback();
   if (sample.startTime().has_value()) {

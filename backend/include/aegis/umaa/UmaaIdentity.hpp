@@ -21,15 +21,20 @@ core::Guid toGuid(const std::array<uint8_t, 16>& bytes);
 //! but no converter the other way, so Aegis adds one.
 int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp);
 
-//! \brief SA report sources: source.id IS the vehicle.
-state::VehicleId vehicleFromSaSource(const ::UMAA::Common::IdentifierType& source);
-
-//! \brief MM/SEM service sources: source.id is the SERVICE and source.parentID
-//! is the vehicle it runs on. VehicleId equality keys on id alone, so the
-//! result unifies with pose-created vehicles.
-//! TODO(aegis-#3): verify this association rule against a real vehicle
-//! capture; deployments could key subsystems differently.
-state::VehicleId vehicleFromServiceSource(const ::UMAA::Common::IdentifierType& source);
+//! \brief The vehicle a report belongs to: parentID when set, else id.
+//!
+//! UMAA's IdentifierType.parentID names the parent entity of the reporting
+//! service, which for any service running on a platform IS the platform. One
+//! rule covers both shapes: an SA report published by the platform itself
+//! leaves parentID unset and falls back to id, while an MM/SEM report published
+//! by a subsystem carries the platform in parentID.
+//!
+//! Verified against poseidon/platform/autopilot on 2026-08-06 (see aegis-#3).
+//! The previous split rule -- SA keyed on id, service keyed unconditionally on
+//! parentID -- attributed every report from a publisher that leaves parentID
+//! unset to a phantom all-zero vehicle, which then sorted FIRST in the selector
+//! and held the zones while the real vehicle held none.
+state::VehicleId vehicleFromSource(const ::UMAA::Common::IdentifierType& source);
 
 }  // namespace aegis::umaa
 

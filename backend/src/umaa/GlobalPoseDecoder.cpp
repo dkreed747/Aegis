@@ -35,7 +35,7 @@ void GlobalPoseDecoder::operator()(const ::UMAA::SA::GlobalPoseStatus::GlobalPos
     pose.altitudeAboveFloorMeters = sample.altitudeASF().value();
   }
 
-  sink->applyPose(vehicleFromSaSource(sample.source()), pose);
+  sink->applyPose(vehicleFromSource(sample.source()), pose);
 }
 
 }  // namespace aegis::umaa

@@ -56,9 +56,18 @@ std::string Guid::toString() const {
 }
 
 std::string Guid::toShortString() const {
+  // Head AND tail. Taking only the head collapses structured identifiers whose
+  // entropy sits at the end -- autopilot's platform_id is
+  // 00000000-0000-0000-0000-00000000c0fe, which a head-only label renders as
+  // "00000000", indistinguishable from the nil GUID.
   std::string out;
   out.reserve(8U);
-  for (std::size_t i = 0U; i < 4U; ++i) {
+  const std::size_t tailStart = kByteCount - 2U;
+  for (std::size_t i = 0U; i < 2U; ++i) {
+    out.push_back(kHexDigits[(bytes_[i] >> 4U) & 0x0FU]);
+    out.push_back(kHexDigits[bytes_[i] & 0x0FU]);
+  }
+  for (std::size_t i = tailStart; i < kByteCount; ++i) {
     out.push_back(kHexDigits[(bytes_[i] >> 4U) & 0x0FU]);
     out.push_back(kHexDigits[bytes_[i] & 0x0FU]);
   }
