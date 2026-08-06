@@ -11,11 +11,20 @@ The console is strictly **view-only**. It never commands a vehicle.
 
 ## Status
 
-Backend walking skeleton. `GlobalPoseReportType` flows end to end — DDS
-listener → decoder → state store → REST + SSE — with topic health, per-vehicle
-partitioning and a synthetic vehicle for testing. The frontend, the remaining
-topics, the objective/conditional specialization registry and RTI SQLite replay
-are not built yet.
+Backend feature-complete for the 2.0 scope: every configured topic decodes
+(GlobalPose, Speed, Velocity, ConditionalReport + set, ObjectiveExecution,
+the objective pool, SAS status/config), the specialization registry
+discovers objective/conditional specializations at RUNTIME from their topic
+strings (WaterZone, RouteObjective and CircleObjective handlers registered;
+adding one more is a handler pair plus one line — proven, not asserted),
+channel rings feed `/channels/history`, DCPSPublication discovery makes QoS
+mismatches visible, and `config/aegis.yml` actually drives the daemon.
+
+The React frontend under `frontend/` is live through the map, rail modules
+and mission data; remaining console milestones (channels drawer, 3D world
+view, overlays, timeline polish) are in flight. RTI SQLite replay is
+descoped for this phase — the REPLAY switch presents an explicit
+no-recordings state over a swappable data-source seam.
 
 ## Quick start
 
@@ -27,15 +36,22 @@ cmake --preset amd64-debug && cmake --build --preset amd64-debug
 ctest --preset amd64-debug
 ```
 
-Run the console against a synthetic vehicle, no robot required:
+Run the whole console — daemon, synthetic vehicle and web UI — in one line:
+
+```sh
+./scripts/dev.sh          # aegisd :8420 + sim + vite dev server, one Ctrl-C
+```
+
+Or by hand, no robot required:
 
 ```sh
 export CYCLONEDDS_URI=file://$PWD/config/cyclonedds-loopback.xml
-./build/backend/aegisd --port 8420 --domain 0 &
+./build/backend/aegisd --config config/aegis.yml &
 ./build/backend/aegis-vehicle-sim --domain 0 --rate-hz 24 &
 
 curl -s localhost:8420/api/v1/vehicles
 curl -N localhost:8420/api/v1/vehicles/7f3a1c02-9b4e-4d21-a0f5-1122334455aa/stream
+curl -s 'localhost:8420/api/v1/vehicles/7f3a1c02-9b4e-4d21-a0f5-1122334455aa/channels/history?ids=sog'
 ```
 
 Before every commit:
@@ -67,8 +83,11 @@ ctest --preset amd64-debug -L dds --repeat until-fail:20
 | Target | Label | Needs |
 | --- | --- | --- |
 | `aegis-model-test` | `unit` | nothing |
+| `aegis-config-test` | `unit` | nothing |
 | `aegis-umaa-test` | `unit;umaa` | UMAA types only, no DDS |
 | `aegis-dds-test` | `dds;integration` | loopback CycloneDDS |
+
+Frontend: `cd frontend && npm run test:unit` (vitest, no backend needed).
 
 ## Deployment
 
@@ -118,7 +137,8 @@ working. It caught two bugs the build could not: transitive dependencies of
 
 | Path | Contents |
 | --- | --- |
-| `backend/include/aegis/<group>/` | Public headers; groups `core, state, health, dds, umaa, api, http` |
+| `frontend/` | React + TypeScript console (Vite); served by `aegisd` in production |
+| `backend/include/aegis/<group>/` | Public headers; groups `core, config, state, health, dds, umaa, api, http` |
 | `backend/src/<group>/` | Implementations, mirroring the header tree |
 | `backend/apps/aegisd/` | The daemon |
 | `backend/tools/clients/` | `aegis-vehicle-sim`, the synthetic vehicle |
