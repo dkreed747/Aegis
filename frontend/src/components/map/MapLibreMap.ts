@@ -1,5 +1,6 @@
 import { Map as MaplibreGlMap } from 'maplibre-gl';
 import type {
+  CanvasSourceSpecification,
   ExpressionSpecification,
   GeoJSONSource,
   MapMouseEvent,
@@ -40,6 +41,15 @@ export interface FitOptions {
 
 export type MapEventName = 'render' | 'move' | 'moveend' | 'zoom' | 'load';
 
+// Corner order per the MapLibre image/canvas source contract:
+// top-left, top-right, bottom-right, bottom-left, each [lon, lat].
+export type OverlayCorners = [
+  [number, number],
+  [number, number],
+  [number, number],
+  [number, number],
+];
+
 export const EMPTY_FEATURE_COLLECTION: FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
@@ -50,9 +60,18 @@ const EARTH_CIRCUMFERENCE_M = 40075016.686;
 const WORLD_TILE_PX = 512;
 const DEG = Math.PI / 180;
 
+interface OverlayRecord {
+  sourceId: string;
+  layerId: string;
+  beforeId: string;
+  layerAdded: boolean;
+}
+
 export class MapLibreMap {
   private readonly map: MaplibreGlMap;
   private readonly themers = new Set<(tokens: LayerTokens) => void>();
+  private readonly overlays = new Map<string, OverlayRecord>();
+  private disposed = false;
 
   constructor(container: HTMLElement, tokens: LayerTokens) {
     const style: StyleSpecification = {
@@ -194,6 +213,81 @@ export class MapLibreMap {
     });
   }
 
+  addImageOverlay(
+    id: string,
+    image: ImageBitmap,
+    coordinates: OverlayCorners,
+    beforeId: string,
+  ): void {
+    if (this.disposed || this.overlays.has(id)) {
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+    const spec: CanvasSourceSpecification = { type: 'canvas', canvas, coordinates, animate: false };
+    const record = this.newOverlayRecord(id, beforeId);
+    this.map.addSource(record.sourceId, spec);
+    this.setOverlayVisible(id, true);
+  }
+
+  addRasterTiles(id: string, urlTemplate: string, beforeId: string): void {
+    if (this.disposed || this.overlays.has(id)) {
+      return;
+    }
+    const record = this.newOverlayRecord(id, beforeId);
+    this.map.addSource(record.sourceId, { type: 'raster', tiles: [urlTemplate], tileSize: 256 });
+    this.setOverlayVisible(id, true);
+  }
+
+  // Visibility adds/removes the raster layer only; the source stays warm.
+  setOverlayVisible(id: string, visible: boolean): void {
+    const record = this.overlays.get(id);
+    if (this.disposed || record === undefined) {
+      return;
+    }
+    if (visible && !record.layerAdded) {
+      this.map.addLayer(
+        { id: record.layerId, type: 'raster', source: record.sourceId },
+        record.beforeId,
+      );
+      record.layerAdded = true;
+    } else if (!visible && record.layerAdded) {
+      this.map.removeLayer(record.layerId);
+      record.layerAdded = false;
+    }
+  }
+
+  removeOverlay(id: string): void {
+    const record = this.overlays.get(id);
+    if (this.disposed || record === undefined) {
+      return;
+    }
+    this.setOverlayVisible(id, false);
+    this.map.removeSource(record.sourceId);
+    this.overlays.delete(id);
+  }
+
+  hasOverlay(id: string): boolean {
+    return this.overlays.has(id);
+  }
+
+  overlayIds(): string[] {
+    return [...this.overlays.keys()];
+  }
+
+  private newOverlayRecord(id: string, beforeId: string): OverlayRecord {
+    const record: OverlayRecord = {
+      sourceId: `overlay-${id}`,
+      layerId: `overlay-${id}-layer`,
+      beforeId,
+      layerAdded: false,
+    };
+    this.overlays.set(id, record);
+    return record;
+  }
+
   setLineColor(id: string, color: string): void {
     if (this.map.getLayer(id) !== undefined) {
       this.map.setPaintProperty(id, 'line-color', color);
@@ -250,6 +344,8 @@ export class MapLibreMap {
   }
 
   remove(): void {
+    this.disposed = true;
+    this.overlays.clear();
     this.map.remove();
   }
 }

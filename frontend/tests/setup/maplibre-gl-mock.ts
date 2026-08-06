@@ -105,12 +105,28 @@ export class MockMap {
     this.sources.set(id, new MockGeoJSONSource(spec));
   }
 
+  removeSource(id: string): void {
+    this.sources.delete(id);
+  }
+
   getSource(id: string): MockGeoJSONSource | undefined {
     return this.sources.get(id);
   }
 
-  addLayer(layer: MockLayerSpec): void {
-    this.layers.push(layer);
+  addLayer(layer: MockLayerSpec, beforeId?: string): void {
+    const index = beforeId === undefined ? -1 : this.layers.findIndex((l) => l.id === beforeId);
+    if (index === -1) {
+      this.layers.push(layer);
+    } else {
+      this.layers.splice(index, 0, layer);
+    }
+  }
+
+  removeLayer(id: string): void {
+    const index = this.layers.findIndex((layer) => layer.id === id);
+    if (index !== -1) {
+      this.layers.splice(index, 1);
+    }
   }
 
   getLayer(id: string): MockLayerSpec | undefined {

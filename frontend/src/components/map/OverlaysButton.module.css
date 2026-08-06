@@ -1,0 +1,29 @@
+.button {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--btn-hover);
+  color: var(--text);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}

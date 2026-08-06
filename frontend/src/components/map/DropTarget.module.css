@@ -1,0 +1,29 @@
+.target {
+  position: absolute;
+  inset: 10px;
+  z-index: 20;
+  border: 2px dashed var(--blue);
+  border-radius: 8px;
+  background: rgb(88 166 255 / 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 18px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--blue);
+}

@@ -4,7 +4,7 @@ import type { StoreState } from '@/store';
 import type { ThemeName } from '@/theme/themes';
 
 export type ConsoleMode = 'live' | 'replay';
-export type PopoverId = 'veh' | 'health';
+export type PopoverId = 'veh' | 'health' | 'layers';
 
 export interface ToastState {
   id: number;

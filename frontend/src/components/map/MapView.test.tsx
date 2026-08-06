@@ -1,9 +1,12 @@
 import { StrictMode } from 'react';
 
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import type { GeoTiffTransport } from '@/components/map/geotiff/geotiffPipeline';
+import type { GeoTiffParseResult } from '@/components/map/geotiff/geotiffProtocol';
 import { MapView } from '@/components/map/MapView';
 import { useStore } from '@/store';
+import { seedOverlays } from '@/store/overlaysSlice';
 import { BreadcrumbAccumulator } from '@/telemetry/breadcrumb';
 import { TelemetryBus } from '@/telemetry/TelemetryBus';
 
@@ -155,5 +158,166 @@ describe('MapView', () => {
       'line-color',
       'rgba(28,30,34,0.06)',
     ]);
+  });
+});
+
+class FakeGeoTiffTransport implements GeoTiffTransport {
+  readonly parsedFiles: string[] = [];
+  private readonly result: GeoTiffParseResult;
+
+  constructor(result: GeoTiffParseResult) {
+    this.result = result;
+  }
+
+  parse(file: File): Promise<GeoTiffParseResult> {
+    this.parsedFiles.push(file.name);
+    return Promise.resolve(this.result);
+  }
+}
+
+const OK_RESULT: GeoTiffParseResult = {
+  ok: true,
+  bitmap: { width: 2, height: 2 } as unknown as ImageBitmap,
+  coordinates: [
+    [-80.1, 42.3],
+    [-80.0, 42.3],
+    [-80.0, 42.2],
+    [-80.1, 42.2],
+  ],
+};
+
+describe('MapView overlay drag & drop', () => {
+  beforeEach(() => {
+    MockMap.instances.length = 0;
+    useStore.setState({
+      theme: 'dark',
+      selectedVehicleId: null,
+      overlays: seedOverlays(),
+      popover: null,
+      toast: null,
+    });
+  });
+
+  function renderMapView(transport: GeoTiffTransport): { root: HTMLElement; live: MockMap } {
+    const view = render(
+      <MapView
+        bus={new TelemetryBus()}
+        crumbs={new BreadcrumbAccumulator()}
+        geoTiffTransport={transport}
+      />,
+    );
+    const root = view.container.firstChild as HTMLElement;
+    const live = MockMap.instances[MockMap.instances.length - 1] as MockMap;
+    return { root, live };
+  }
+
+  it('shows the drop target while dragging and hides it on leave', () => {
+    // GIVEN: a mounted MapView
+    const { root } = renderMapView(new FakeGeoTiffTransport({ ok: false, reason: 'unreadable' }));
+
+    // WHEN: files drag over the map
+    fireEvent.dragOver(root);
+
+    // THEN: the inset drop target appears
+    expect(screen.getByTestId('map-drop-target')).toBeInTheDocument();
+
+    // WHEN: the drag leaves the map entirely
+    fireEvent.dragLeave(root);
+
+    // THEN: the drop target hides
+    expect(screen.queryByTestId('map-drop-target')).toBeNull();
+  });
+
+  it('adds a dropped GeoTIFF, opens the popover and attaches the decoded bitmap', async () => {
+    // GIVEN: a transport that decodes successfully
+    const transport = new FakeGeoTiffTransport(OK_RESULT);
+    const { root, live } = renderMapView(transport);
+
+    // WHEN: dropping a .tif on the map
+    await act(async () => {
+      fireEvent.dragOver(root);
+      fireEvent.drop(root, {
+        dataTransfer: { files: [new File([''], 'survey_pass2.tif')] },
+      });
+      await Promise.resolve();
+    });
+
+    // THEN: an enabled removable LOCAL row exists with the derived name
+    const row = useStore.getState().overlays.find((r) => r.removable);
+    expect(row).toMatchObject({
+      name: 'survey_pass2',
+      source: 'survey_pass2.tif · GeoTIFF · dropped',
+      badge: 'LOCAL',
+      on: true,
+    });
+
+    // THEN: the popover opened, the exact toast fired, the drop target cleared
+    expect(useStore.getState().popover).toBe('layers');
+    expect(useStore.getState().toast?.text).toBe('Added 1 overlay');
+    expect(screen.queryByTestId('map-drop-target')).toBeNull();
+
+    // THEN: the decoded bitmap attached as a canvas source under the zones fill layer
+    expect(transport.parsedFiles).toEqual(['survey_pass2.tif']);
+    const rowId = row?.id ?? '';
+    await waitFor(() => {
+      expect(live.getSource(`overlay-${rowId}`)).toBeDefined();
+    });
+    const ids = live.layers.map((layer: MockLayerSpec) => layer.id);
+    expect(ids.indexOf(`overlay-${rowId}-layer`)).toBeLessThan(ids.indexOf('features-fill'));
+  });
+
+  it('rejects non-GeoTIFF drops with the exact toast and adds nothing', () => {
+    // GIVEN: a mounted MapView
+    const transport = new FakeGeoTiffTransport(OK_RESULT);
+    const { root } = renderMapView(transport);
+
+    // WHEN: dropping a text file
+    fireEvent.drop(root, { dataTransfer: { files: [new File([''], 'notes.txt')] } });
+
+    // THEN: no row is added, the popover stays shut, the rejection toast shows
+    expect(useStore.getState().overlays).toHaveLength(3);
+    expect(useStore.getState().popover).toBeNull();
+    expect(useStore.getState().toast?.text).toBe('Only .tif / .geotiff files can be overlaid');
+    expect(transport.parsedFiles).toEqual([]);
+  });
+
+  it('adds the GeoTIFF and still warns about rejects on a mixed drop', async () => {
+    // GIVEN: a transport that decodes successfully
+    const transport = new FakeGeoTiffTransport(OK_RESULT);
+    const { root } = renderMapView(transport);
+
+    // WHEN: dropping one .tif and one .txt together
+    await act(async () => {
+      fireEvent.drop(root, {
+        dataTransfer: { files: [new File([''], 'a.tif'), new File([''], 'notes.txt')] },
+      });
+      await Promise.resolve();
+    });
+
+    // THEN: the GeoTIFF row is added and the rejection toast fires last
+    expect(useStore.getState().overlays.some((r) => r.name === 'a')).toBe(true);
+    expect(useStore.getState().toast?.text).toBe('Only .tif / .geotiff files can be overlaid');
+    expect(transport.parsedFiles).toEqual(['a.tif']);
+  });
+
+  it('surfaces pipeline failures as specific toasts without attaching a source', async () => {
+    // GIVEN: a transport that rejects the coordinate system
+    const transport = new FakeGeoTiffTransport({ ok: false, reason: 'crs' });
+    const { root, live } = renderMapView(transport);
+
+    // WHEN: dropping the file
+    await act(async () => {
+      fireEvent.drop(root, { dataTransfer: { files: [new File([''], 'utm_grid.tif')] } });
+      await Promise.resolve();
+    });
+
+    // THEN: the exact failure toast replaces the added toast
+    await waitFor(() => {
+      expect(useStore.getState().toast?.text).toBe('utm_grid: unsupported coordinate system');
+    });
+
+    // THEN: no overlay source was attached
+    const overlaySources = [...live.sources.keys()].filter((id) => id.startsWith('overlay-'));
+    expect(overlaySources).toEqual([]);
   });
 });

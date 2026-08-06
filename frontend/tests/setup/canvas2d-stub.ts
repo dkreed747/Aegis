@@ -6,9 +6,14 @@ export class Canvas2DStub {
   textBaseline = '';
   readonly fillTextCalls: [string, number, number][] = [];
   readonly clearRectCalls: [number, number, number, number][] = [];
+  readonly drawImageCalls: [unknown, number, number][] = [];
 
   fillText(text: string, x: number, y: number): void {
     this.fillTextCalls.push([text, x, y]);
+  }
+
+  drawImage(image: unknown, x: number, y: number): void {
+    this.drawImageCalls.push([image, x, y]);
   }
 
   clearRect(x: number, y: number, width: number, height: number): void {
