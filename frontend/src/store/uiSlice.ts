@@ -32,6 +32,8 @@ export interface UiSlice {
   toggleModule: (key: string, defaultOpen: boolean) => void;
   selectedZone: string | null;
   setSelectedZone: (id: string | null) => void;
+  worldExpanded: boolean;
+  setWorldExpanded: (expanded: boolean) => void;
 }
 
 let nextToastId = 1;
@@ -70,4 +72,7 @@ export const createUiSlice: StateCreator<
   selectedZone: null,
   setSelectedZone: (selectedZone) =>
     set((state) => (state.selectedZone === selectedZone ? state : { selectedZone })),
+  worldExpanded: false,
+  setWorldExpanded: (worldExpanded) =>
+    set((state) => (state.worldExpanded === worldExpanded ? state : { worldExpanded })),
 });

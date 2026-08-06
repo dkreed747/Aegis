@@ -14,6 +14,12 @@ export function GlobalHotkeys() {
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Design ordering: the expanded 3D overlay closes first, popovers after.
+        const state = useStore.getState();
+        if (state.worldExpanded) {
+          state.setWorldExpanded(false);
+          return;
+        }
         setPopover(null);
       }
     };

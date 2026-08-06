@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
+import { installCanvas2DStub } from './canvas2d-stub';
+
 class StubEventSource {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -47,6 +49,23 @@ class StubEventSource {
 if (!('EventSource' in globalThis)) {
   Object.defineProperty(globalThis, 'EventSource', {
     value: StubEventSource,
+    writable: true,
+    configurable: true,
+  });
+}
+
+installCanvas2DStub();
+
+class StubResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+// jsdom has no ResizeObserver; WorldScene observes its host for resizes.
+if (!('ResizeObserver' in globalThis)) {
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    value: StubResizeObserver,
     writable: true,
     configurable: true,
   });

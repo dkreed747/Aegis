@@ -14,10 +14,12 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@types/polylabel": "^2.0.0",
+    "@types/three": "^0.185.4",
     "maplibre-gl": "^6.1.0",
     "polylabel": "^2.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "three": "^0.185.1",
     "uplot": "^1.6.32",
     "zustand": "^5.0.0"
   },

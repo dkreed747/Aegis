@@ -34,6 +34,42 @@ export default tseslint.config(
               message:
                 'Import maplibre-gl only under components/map/ (use the MapLibreMap wrapper).',
             },
+            {
+              name: 'three',
+              message: 'Import three only under components/world/ (use the WorldScene wrapper).',
+            },
+          ],
+          patterns: [
+            {
+              group: ['maplibre-gl/*'],
+              message:
+                'Import maplibre-gl only under components/map/ (use the MapLibreMap wrapper).',
+            },
+            {
+              group: ['three/**'],
+              message: 'Import three only under components/world/ (use the WorldScene wrapper).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/world/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@phosphor-icons/react',
+              message: 'Import icons from @/components/common/Icon instead.',
+            },
+            {
+              name: 'maplibre-gl',
+              message:
+                'Import maplibre-gl only under components/map/ (use the MapLibreMap wrapper).',
+            },
           ],
           patterns: [
             {

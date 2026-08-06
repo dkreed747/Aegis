@@ -28,7 +28,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: (id: string) =>
-          id.includes('node_modules/maplibre-gl') ? 'maplibre' : undefined,
+          id.includes('node_modules/three')
+            ? 'three'
+            : id.includes('node_modules/maplibre-gl')
+              ? 'maplibre'
+              : undefined,
       },
     },
   },
@@ -45,6 +49,16 @@ export default defineConfig({
       {
         find: /^uplot$/,
         replacement: fileURLToPath(new URL('./tests/setup/uplot-mock.ts', import.meta.url)),
+      },
+      {
+        find: /^three$/,
+        replacement: fileURLToPath(new URL('./tests/setup/three-mock.ts', import.meta.url)),
+      },
+      {
+        find: /^three\/examples\/jsm\/controls\/OrbitControls\.js$/,
+        replacement: fileURLToPath(
+          new URL('./tests/setup/orbit-controls-mock.ts', import.meta.url),
+        ),
       },
     ],
   },

@@ -8,12 +8,14 @@ import { MapView } from '@/components/map/MapView';
 import { Rail } from '@/components/rail/Rail';
 import { RailToggle } from '@/components/rail/RailToggle';
 import { BottomBar } from '@/components/timeline/BottomBar';
+import { WorldExpanded } from '@/components/world/WorldExpanded';
 import { useStore } from '@/store';
 import { getTransportController } from '@/transport/TransportController';
 
 export default function App() {
   const theme = useStore((state) => state.theme);
   const railOpen = useStore((state) => state.railOpen);
+  const worldExpanded = useStore((state) => state.worldExpanded);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -34,6 +36,7 @@ export default function App() {
         <MapView />
         <RailToggle />
         {railOpen && <Rail />}
+        {worldExpanded && <WorldExpanded />}
       </main>
       <BottomBar />
       <Toast />

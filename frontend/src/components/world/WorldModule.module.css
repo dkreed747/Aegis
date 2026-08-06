@@ -1,0 +1,30 @@
+.viewport {
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--map-bg);
+}
+
+.expandBtn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.expandBtn:hover {
+  background: var(--btn-hover);
+  color: var(--text);
+}
