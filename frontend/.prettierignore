@@ -2,3 +2,5 @@ dist
 package-lock.json
 coverage
 tests/mock-feed/fixtures
+test-results
+playwright-report

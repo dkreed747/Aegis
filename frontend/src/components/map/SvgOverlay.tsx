@@ -85,24 +85,30 @@ export function SvgOverlay({ map, bus = telemetryBus, crumbs = breadcrumbs }: Sv
       );
       const centerGeo = map.unproject(width / 2, height / 2);
       const centerEnu = toEnu(origin, centerGeo.lat, centerGeo.lon);
+      // Zoomed way out, huge grid steps map to ENU offsets past the poles;
+      // projecting those throws inside MapLibre, so skip them.
+      const projectEnu = (e: number, n: number) => {
+        const geo = fromEnu(origin, e, n);
+        return Math.abs(geo.lat) <= 90 && Math.abs(geo.lon) <= 180 ? map.project(geo) : null;
+      };
       const labels: GridLabel[] = [];
       for (const e of frame.eValues) {
-        const x = map.project(fromEnu(origin, e, centerEnu.n)).x;
-        if (x >= 0 && x <= width) {
+        const p = projectEnu(e, centerEnu.n);
+        if (p !== null && p.x >= 0 && p.x <= width) {
           labels.push({
             text: `E${String(Math.round(e))}`,
-            x: x + LABEL_RIGHT_OF_LINE_PX,
+            x: p.x + LABEL_RIGHT_OF_LINE_PX,
             y: height - LABEL_BOTTOM_PX,
           });
         }
       }
       for (const n of frame.nValues) {
-        const y = map.project(fromEnu(origin, centerEnu.e, n)).y;
-        if (y >= 0 && y <= height) {
+        const p = projectEnu(centerEnu.e, n);
+        if (p !== null && p.y >= 0 && p.y <= height) {
           labels.push({
             text: `N${String(Math.round(n))}`,
             x: LABEL_EDGE_X,
-            y: y - LABEL_ABOVE_LINE_PX,
+            y: p.y - LABEL_ABOVE_LINE_PX,
           });
         }
       }

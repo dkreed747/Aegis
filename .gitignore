@@ -19,6 +19,8 @@ node_modules/
 frontend/dist/
 frontend/junit.xml
 frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
 .npm/
 
 # Design handoff bundle: the text is committed under docs/design/, the zip is not.

@@ -38,7 +38,7 @@ export function BottomBar() {
   const isReplay = mode === 'replay';
 
   return (
-    <div className={styles.bar}>
+    <div className={styles.bar} data-testid="bottom-bar">
       <div className={styles.row}>
         {isReplay ? <TransportButtons /> : <LiveChip connState={connState} />}
         <span className={styles.timeLabel}>

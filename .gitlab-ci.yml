@@ -126,6 +126,28 @@ test:web:
     paths:
       - frontend/dist/
 
+test:web-e2e:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.62.1-noble
+  needs: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+    npm_config_cache: .npm
+  cache:
+    key: aegis-npm
+    paths: [.npm]
+  # allow_failure until the suite has a few weeks of CI history; then gate.
+  allow_failure: true
+  script:
+    - cd frontend
+    - npm ci
+    - npm run test:e2e:ci
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - frontend/test-results/
+
 test:flake:
   extends: .dev_image
   stage: test
