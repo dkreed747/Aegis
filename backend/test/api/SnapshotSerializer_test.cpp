@@ -4,44 +4,14 @@
 
 #include <string>
 
+#include "aegis/test/SnapshotBuilder.hpp"
+
 static const uint64_t kNanosPerSecond = 1000000000ULL;
 
-static aegis::state::VehicleId makeVehicle() {
-  aegis::core::Guid::Bytes bytes{};
-  bytes[0] = 0x7fU;
-  bytes[1] = 0x3aU;
-  return aegis::state::VehicleId(aegis::core::Guid(bytes));
-}
+static aegis::state::VehicleId makeVehicle() { return aegis::test::testVehicle(); }
 
 static aegis::state::MonitorSnapshot makeSnapshot(bool withOptionals) {
-  aegis::state::MonitorSnapshot snapshot;
-  snapshot.sequence = 42U;
-  snapshot.generatedEpochNs = 1754408541123456789LL;
-  snapshot.monotonicNs = 5U * kNanosPerSecond;
-
-  const aegis::state::VehicleId vehicle = makeVehicle();
-  std::shared_ptr<aegis::state::VehicleView> view = std::make_shared<aegis::state::VehicleView>();
-  view->vehicle = vehicle;
-  view->displayName = "UUV-01";
-
-  aegis::state::PoseSample pose;
-  pose.receptionMonotonicNs = 4U * kNanosPerSecond;
-  pose.sourceEpochNs = 1754408541000000000LL;
-  pose.latitudeDeg = 42.2185140123;
-  pose.longitudeDeg = -80.0651710456;
-  pose.yawDeg = 64.239;
-  pose.courseDeg = 66.101;
-  pose.rollDeg = -0.0637;
-  pose.pitchDeg = -5.561;
-  if (withOptionals) {
-    pose.depthMeters = 0.74;
-    pose.altitudeAboveFloorMeters = 17.31;
-  }
-  view->pose = pose;
-
-  snapshot.vehicles.push_back(vehicle);
-  snapshot.vehicleViews[vehicle] = view;
-  return snapshot;
+  return aegis::test::makeSnapshot(withOptionals);
 }
 
 TEST(SnapshotSerializerTest, EmitsPerFieldPrecision) {

@@ -341,7 +341,9 @@ class HttpServer::Impl {
     response.set_header("X-Accel-Buffering", "no");
     response.set_header("Connection", "keep-alive");
 
-    const int32_t tickHz = (config_.tickHz > 0) ? config_.tickHz : 20;
+    // Clamped, not just floored: above 1000 Hz the interval would round to zero
+    // and the hello frame's 1000/interval would divide by it.
+    const int32_t tickHz = ((config_.tickHz > 0) && (config_.tickHz <= 1000)) ? config_.tickHz : 20;
     const std::chrono::milliseconds interval(1000 / tickHz);
     const int32_t heartbeatMs = config_.heartbeatMs;
     const std::string sessionId = "s_" + std::to_string(sessionCounter_.fetch_add(1U));

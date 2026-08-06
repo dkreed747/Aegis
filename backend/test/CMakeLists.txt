@@ -2,10 +2,18 @@
 # whichever binary dir the add_test was declared in. One deterministic glob for
 # CI is worth the explicitness.
 function(aegis_add_test name)
-  cmake_parse_arguments(ARG "" "" "SOURCES;DEPS;LABELS" ${ARGN})
+  cmake_parse_arguments(ARG "" "" "SOURCES;DEPS;LABELS;VENDORED" ${ARGN})
   add_executable(${name} ${ARG_SOURCES})
   target_link_libraries(${name} PRIVATE
     ${ARG_DEPS} aegis::test-utils GTest::gmock_main)
+  # Fixtures include each other by "http/Name.hpp", mirroring the source tree.
+  target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  # A test may drive a vendored client (httplib) that the library keeps behind
+  # its pimpl. Build-tree only: never installed, never in the export set, so the
+  # "no vendored type in a public Aegis header" invariant is untouched.
+  foreach(_dep IN LISTS ARG_VENDORED)
+    aegis_use_header_only(${name} ${_dep})
+  endforeach()
   add_test(NAME ${name}
     COMMAND ${name} --gtest_output=xml:${CMAKE_BINARY_DIR}/test-reports/${name}.xml)
   set_tests_properties(${name} PROPERTIES LABELS "${ARG_LABELS}" TIMEOUT 180)
@@ -36,6 +44,20 @@ if(AEGIS_BUILD_TESTS)
     DEPS aegis::config
     SOURCES
       config/ConfigLoader_test.cpp)
+
+  # Label "unit", not "integration": integration is coupled to AEGIS_BUILD_DDS_TESTS
+  # and this must run in the default preset like every other unit test. It binds a
+  # socket, but only on 127.0.0.1 port 0 -- no fixed port, so no RESOURCE_LOCK is
+  # needed and ctest -j stays safe by construction.
+  aegis_add_test(aegis-http-test
+    LABELS "unit"
+    DEPS aegis::http Threads::Threads
+    VENDORED cpp-httplib
+    SOURCES
+      http/HealthCheck_test.cpp
+      http/HttpServer_routes_test.cpp
+      http/HttpServer_static_test.cpp
+      http/HttpServer_stream_test.cpp)
 
   # UMAA translation tests: they construct UMAA samples in memory and assert on
   # a MockStateSink. No participant, no discovery, no network -- so the bulk of
