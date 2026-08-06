@@ -2,6 +2,7 @@
 
 #include "aegis/core/JsonWriter.hpp"
 #include "aegis/health/FreshnessPolicy.hpp"
+#include "aegis/state/ChannelCatalog.hpp"
 
 static const aegis::core::flt64_t kNanosPerSecond = 1000000000.0;
 static const int64_t kNanosPerMilli = 1000000LL;
@@ -10,18 +11,8 @@ static const uint8_t kDegreesPrecision = 7U;
 static const uint8_t kAnglePrecision = 2U;
 static const uint8_t kMetersPrecision = 2U;
 
-//! The 13 plottable channels, in the order the design lists them. Declared
-//! once here and echoed in hello.channelOrder so a client binds by declared
-//! order and never by a hardcoded index -- that is what lets the backend add a
-//! 14th channel with no frontend deploy.
-static const char* kChannelIds[] = {"roll", "pitch", "yaw",      "rollRate", "pitchRate", "yawRate", "sog",
-                                    "stw",  "depth", "altitude", "surge",    "sway",      "heave"};
-static const char* kChannelLabels[] = {
-    "Roll",  "Pitch",    "Yaw",   "RollRate", "PitchRate", "YawRate", "Speed over ground", "Speed through water",
-    "Depth", "Altitude", "Surge", "Sway",     "Heave"};
-static const char* kChannelUnits[] = {"deg", "deg", "deg", "deg/s", "deg/s", "deg/s", "m/s",
-                                      "m/s", "m",   "m",   "m/s",   "m/s",   "m/s"};
-static const std::size_t kChannelCount = 13U;
+// The 13 channels live in state/ChannelCatalog, shared with the store's
+// append indices, so hello.channelOrder cannot drift from the data it names.
 
 static const char* kPoseOrder[] = {"lat", "lon", "hdgTrue", "course", "depth", "alt", "roll", "pitch", "yaw", "ageMs"};
 static const std::size_t kPoseFieldCount = 10U;
@@ -284,8 +275,8 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
   writer.endArray();
   writer.key("channelOrder");
   writer.beginArray();
-  for (std::size_t i = 0U; i < kChannelCount; ++i) {
-    writer.writeString(kChannelIds[i]);
+  for (uint32_t i = 0U; i < state::channel::kCount; ++i) {
+    writer.writeString(state::channelInfo(i).id);
   }
   writer.endArray();
   writer.endObject();
@@ -315,16 +306,17 @@ std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSess
 
   writer.key("channels");
   writer.beginArray();
-  for (std::size_t i = 0U; i < kChannelCount; ++i) {
+  for (uint32_t i = 0U; i < state::channel::kCount; ++i) {
+    const state::ChannelInfo& info = state::channelInfo(i);
     writer.beginObject();
     writer.key("i");
     writer.writeInt(static_cast<int64_t>(i));
     writer.key("id");
-    writer.writeString(kChannelIds[i]);
+    writer.writeString(info.id);
     writer.key("label");
-    writer.writeString(kChannelLabels[i]);
+    writer.writeString(info.label);
     writer.key("unit");
-    writer.writeString(kChannelUnits[i]);
+    writer.writeString(info.unit);
     writer.key("precision");
     writer.writeInt(2);
     writer.endObject();

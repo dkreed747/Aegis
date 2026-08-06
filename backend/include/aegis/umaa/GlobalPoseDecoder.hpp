@@ -7,12 +7,6 @@
 
 namespace aegis::umaa {
 
-//! \brief Converts UMAA epoch time to epoch nanoseconds.
-//!
-//! UMAA DateTime is {int64 seconds, int32 nanoseconds}. umaa-cpp provides
-//! chrono -> DateTime but no converter the other way, so Aegis adds one.
-int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp);
-
 //! \brief GlobalPoseReportType -> state::PoseSample.
 //!
 //! A value-type functor, not a class hierarchy: decoders are stateless, so

@@ -6,6 +6,7 @@
 #include <array>
 
 #include "aegis/test/MockStateSink.hpp"
+#include "aegis/umaa/UmaaIdentity.hpp"
 
 using PoseReport = UMAA::SA::GlobalPoseStatus::GlobalPoseReportType;
 

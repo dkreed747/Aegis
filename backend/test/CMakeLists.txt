@@ -22,7 +22,10 @@ if(AEGIS_BUILD_TESTS)
       core/SampleQueue_test.cpp
       health/FreshnessPolicy_test.cpp
       health/TopicHealthRecorder_test.cpp
+      state/BodyFrame_test.cpp
+      state/ChannelSeries_test.cpp
       state/StateStore_test.cpp
+      state/StateStoreKinematics_test.cpp
       api/SnapshotSerializer_test.cpp)
 
   aegis_add_test(aegis-config-test
@@ -38,7 +41,12 @@ if(AEGIS_BUILD_TESTS)
     LABELS "unit;umaa"
     DEPS aegis::ingest
     SOURCES
-      umaa/GlobalPoseDecoder_test.cpp)
+      umaa/GlobalPoseDecoder_test.cpp
+      umaa/SASConfigDecoder_test.cpp
+      umaa/SASStatusDecoder_test.cpp
+      umaa/SpeedDecoder_test.cpp
+      umaa/UmaaTypeCatalog_test.cpp
+      umaa/VelocityDecoder_test.cpp)
 endif()
 
 if(AEGIS_BUILD_DDS_TESTS)
@@ -46,7 +54,8 @@ if(AEGIS_BUILD_DDS_TESTS)
     LABELS "dds;integration"
     DEPS aegis::ingest
     SOURCES
-      dds/ListeningReader_dds_test.cpp)
+      dds/ListeningReader_dds_test.cpp
+      dds/UmaaTypeCatalog_dds_test.cpp)
 
   # RESOURCE_LOCK, not RUN_SERIAL: DDS tests serialise against each other while
   # unit tests still run in parallel with them under ctest -j.

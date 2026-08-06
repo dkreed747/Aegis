@@ -9,20 +9,16 @@
 #include <thread>
 #include <vector>
 
-#include "UMAA/SA/GlobalPoseStatus/GlobalPoseReportType.hpp"
 #include "aegis/config/ConfigLoader.hpp"
 #include "aegis/core/SampleDispatcher.hpp"
 #include "aegis/core/SteadyMonotonicClock.hpp"
 #include "aegis/dds/DdsParticipant.hpp"
-#include "aegis/dds/ListeningReader.hpp"
-#include "aegis/dds/QosCatalog.hpp"
+#include "aegis/health/HealthRegistry.hpp"
 #include "aegis/health/TopicHealthRecorder.hpp"
 #include "aegis/http/HealthCheck.hpp"
 #include "aegis/http/HttpServer.hpp"
 #include "aegis/state/StateStore.hpp"
-#include "aegis/umaa/GlobalPoseDecoder.hpp"
-
-using PoseType = UMAA::SA::GlobalPoseStatus::GlobalPoseReportType;
+#include "aegis/umaa/UmaaTypeCatalog.hpp"
 
 static std::atomic<bool> g_running{true};
 
@@ -63,16 +59,6 @@ static aegis::config::AegisConfig loadConfigLeniently(const std::string& configF
     return result.config.value();
   }
   return aegis::config::AegisConfig();
-}
-
-static const aegis::config::TopicSpec* findTopicByType(const aegis::config::AegisConfig& config,
-                                                       const std::string& typeName) {
-  for (const aegis::config::TopicSpec& topic : config.topics) {
-    if (topic.typeName == typeName) {
-      return &topic;
-    }
-  }
-  return nullptr;
 }
 
 int main(int argc, char** argv) {
@@ -130,45 +116,51 @@ int main(int argc, char** argv) {
   std::signal(SIGTERM, handleSignal);
 
   std::shared_ptr<aegis::core::SteadyMonotonicClock> clock = std::make_shared<aegis::core::SteadyMonotonicClock>();
-  std::shared_ptr<aegis::state::StateStore> store = std::make_shared<aegis::state::StateStore>(clock);
+  aegis::state::StateStoreConfig storeConfig;
+  storeConfig.channelCapacity = config.channels.defaultCapacity;
+  storeConfig.derivedMaxSkewMs = config.channels.derivedMaxSkewMs;
+  std::shared_ptr<aegis::state::StateStore> store = std::make_shared<aegis::state::StateStore>(clock, storeConfig);
 
   // Safe before the dispatcher starts: nothing else touches the store yet.
   for (const aegis::config::VehicleAlias& alias : config.vehicles) {
     store->setDisplayName(aegis::state::VehicleId(alias.guid), alias.name);
   }
 
-  // TODO(aegis-#3): M2 replaces this hardcoded GlobalPose wiring with the
-  // UmaaTypeCatalog driving every entry of config.topics.
-  const aegis::config::TopicSpec* poseSpec =
-      findTopicByType(config, UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic);
-  const std::string poseChannelId = (poseSpec != nullptr) ? poseSpec->id : "GlobalPose";
-  const aegis::core::flt64_t poseStaleS = (poseSpec != nullptr) ? poseSpec->staleAfterS : 0.5;
-  const aegis::core::flt64_t poseDeadS = (poseSpec != nullptr) ? poseSpec->deadAfterS : 10.0;
-
-  std::shared_ptr<aegis::health::TopicHealthRecorder> poseHealth = std::make_shared<aegis::health::TopicHealthRecorder>(
-      poseChannelId, UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic, "GlobalPoseReportType", poseStaleS,
-      poseDeadS);
-
-  store->setHealthProvider([poseHealth, clock]() -> std::vector<aegis::health::TopicHealthRecord> {
-    std::vector<aegis::health::TopicHealthRecord> records;
-    records.push_back(poseHealth->snapshot(clock->nowNanos(), 0));
-    return records;
-  });
+  std::shared_ptr<aegis::health::HealthRegistry> healthRegistry = std::make_shared<aegis::health::HealthRegistry>();
+  store->setHealthProvider([healthRegistry, clock]() { return healthRegistry->snapshotAll(clock->nowNanos()); });
 
   aegis::core::SampleDispatcher dispatcher(clock, std::chrono::milliseconds(config.dispatch.tickMs));
   dispatcher.setTickHandler([store](uint64_t nowNs) { store->flush(nowNs); });
 
   aegis::dds::DdsParticipant participant(config.domainId);
-  const aegis::umaa::GlobalPoseDecoder decoder;
 
-  aegis::dds::ListeningReader<PoseType> poseReader(
-      participant.participant(), participant.subscriber(), UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic,
-      poseChannelId, aegis::dds::monitorReaderQos(), poseHealth, clock, &dispatcher,
-      [store, decoder](const PoseType& sample, const aegis::core::SampleMeta& meta) {
-        decoder(sample, meta, store.get());
-      });
+  aegis::umaa::ReaderContext readerContext;
+  readerContext.participant = &participant;
+  readerContext.dispatcher = &dispatcher;
+  readerContext.clock = clock;
+  readerContext.sink = store;
+  readerContext.healthRegistry = healthRegistry.get();
 
-  poseReader.start();
+  std::vector<std::unique_ptr<aegis::umaa::ITopicRuntime>> runtimes;
+  for (const aegis::config::TopicSpec& spec : config.topics) {
+    std::unique_ptr<aegis::umaa::ITopicRuntime> runtime = aegis::umaa::createTopicRuntime(spec, readerContext);
+    if (runtime == nullptr) {
+      // Visible-but-undecoded beats silently absent: the topic gets a health
+      // row in UNSUPPORTED_TYPE so the UI can say why nothing arrives.
+      std::shared_ptr<aegis::health::TopicHealthRecorder> recorder =
+          std::make_shared<aegis::health::TopicHealthRecorder>(
+              spec.id, spec.typeName, aegis::umaa::shortTypeName(spec.typeName), spec.staleAfterS, spec.deadAfterS);
+      recorder->markUnsupportedType();
+      healthRegistry->add(recorder);
+      std::cerr << "aegisd: topic '" << spec.id << "' has no decoder in this build: " << spec.typeName << std::endl;
+      continue;
+    }
+    runtimes.push_back(std::move(runtime));
+  }
+
+  for (std::unique_ptr<aegis::umaa::ITopicRuntime>& runtime : runtimes) {
+    runtime->start();
+  }
   dispatcher.start();
 
   aegis::http::HttpServerConfig httpConfig;
@@ -186,7 +178,9 @@ int main(int argc, char** argv) {
   if (server.bindToPort() < 0) {
     std::cerr << "aegisd: failed to bind " << config.api.bind << ":" << config.api.port << std::endl;
     dispatcher.stop();
-    poseReader.stop();
+    for (auto it = runtimes.rbegin(); it != runtimes.rend(); ++it) {
+      (*it)->stop();
+    }
     return 1;
   }
 
@@ -205,6 +199,8 @@ int main(int argc, char** argv) {
     httpThread.join();
   }
   dispatcher.stop();
-  poseReader.stop();
+  for (auto it = runtimes.rbegin(); it != runtimes.rend(); ++it) {
+    (*it)->stop();
+  }
   return 0;
 }

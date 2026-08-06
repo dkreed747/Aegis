@@ -3,6 +3,8 @@
 
 #include <gmock/gmock.h>
 
+#include <vector>
+
 #include "aegis/state/IStateSink.hpp"
 
 namespace aegis::test {
@@ -15,6 +17,24 @@ namespace aegis::test {
 class MockStateSink : public ::aegis::state::IStateSink {
  public:
   MOCK_METHOD(void, applyPose, (const ::aegis::state::VehicleId& vehicle, const ::aegis::state::PoseSample& pose),
+              (override));
+  MOCK_METHOD(void, applySpeed, (const ::aegis::state::VehicleId& vehicle, const ::aegis::state::SpeedSample& speed),
+              (override));
+  MOCK_METHOD(void, applyVelocity,
+              (const ::aegis::state::VehicleId& vehicle, const ::aegis::state::VelocitySample& velocity), (override));
+  MOCK_METHOD(void, applySasStatus,
+              (const ::aegis::state::VehicleId& vehicle, const ::aegis::core::Guid& payloadId,
+               const ::aegis::state::SasStatusSample& status),
+              (override));
+  MOCK_METHOD(void, applySasConfig,
+              (const ::aegis::state::VehicleId& vehicle, const ::aegis::core::Guid& payloadId,
+               const ::aegis::state::SasConfigSample& config),
+              (override));
+  MOCK_METHOD(void, applyFeatures,
+              (const ::aegis::state::VehicleId& vehicle, std::vector<::aegis::state::RenderableFeature> features),
+              (override));
+  MOCK_METHOD(void, applyObjectives,
+              (const ::aegis::state::VehicleId& vehicle, std::vector<::aegis::state::ObjectiveState> objectives),
               (override));
 };
 

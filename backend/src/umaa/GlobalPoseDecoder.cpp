@@ -1,23 +1,8 @@
 #include "aegis/umaa/GlobalPoseDecoder.hpp"
 
-#include "aegis/core/Guid.hpp"
-
-static const int64_t kNanosPerSecond = 1000000000LL;
-static const aegis::core::flt64_t kRadiansToDegrees = 57.29577951308232;
-
-static aegis::core::Guid toGuid(const std::array<uint8_t, 16>& bytes) {
-  aegis::core::Guid::Bytes copy{};
-  for (std::size_t i = 0U; i < copy.size(); ++i) {
-    copy[i] = bytes[i];
-  }
-  return aegis::core::Guid(copy);
-}
+#include "aegis/umaa/UmaaIdentity.hpp"
 
 namespace aegis::umaa {
-
-int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp) {
-  return (static_cast<int64_t>(timestamp.seconds()) * kNanosPerSecond) + static_cast<int64_t>(timestamp.nanoseconds());
-}
 
 void GlobalPoseDecoder::operator()(const ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType& sample,
                                    const core::SampleMeta& meta, state::IStateSink* sink) const {
@@ -50,8 +35,7 @@ void GlobalPoseDecoder::operator()(const ::UMAA::SA::GlobalPoseStatus::GlobalPos
     pose.altitudeAboveFloorMeters = sample.altitudeASF().value();
   }
 
-  const state::VehicleId vehicle(toGuid(sample.source().id()), toGuid(sample.source().parentID()));
-  sink->applyPose(vehicle, pose);
+  sink->applyPose(vehicleFromSaSource(sample.source()), pose);
 }
 
 }  // namespace aegis::umaa

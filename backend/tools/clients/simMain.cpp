@@ -12,6 +12,10 @@
 #include "clients/VehicleSimulator.hpp"
 
 using PoseType = UMAA::SA::GlobalPoseStatus::GlobalPoseReportType;
+using SpeedType = UMAA::SA::SpeedStatus::SpeedReportType;
+using VelocityType = UMAA::SA::VelocityStatus::VelocityReportType;
+using SasStatusType = UMAA::SEM::SASStatus::SASStatusReportType;
+using SasConfigType = UMAA::SEM::SASConfig::SASConfigReportType;
 
 static std::atomic<bool> g_running{true};
 
@@ -41,8 +45,17 @@ int main(int argc, char** argv) {
 
   dds::domain::DomainParticipant participant(domainId);
   dds::pub::Publisher publisher(participant);
-  dds::topic::Topic<PoseType> topic(participant, UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic);
-  dds::pub::DataWriter<PoseType> writer(publisher, topic, aegis::dds::compatibleWriterQos());
+
+  dds::topic::Topic<PoseType> poseTopic(participant, UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic);
+  dds::pub::DataWriter<PoseType> poseWriter(publisher, poseTopic, aegis::dds::compatibleWriterQos());
+  dds::topic::Topic<SpeedType> speedTopic(participant, UMAA::SA::SpeedStatus::SpeedReportTypeTopic);
+  dds::pub::DataWriter<SpeedType> speedWriter(publisher, speedTopic, aegis::dds::compatibleWriterQos());
+  dds::topic::Topic<VelocityType> velocityTopic(participant, UMAA::SA::VelocityStatus::VelocityReportTypeTopic);
+  dds::pub::DataWriter<VelocityType> velocityWriter(publisher, velocityTopic, aegis::dds::compatibleWriterQos());
+  dds::topic::Topic<SasStatusType> sasStatusTopic(participant, UMAA::SEM::SASStatus::SASStatusReportTypeTopic);
+  dds::pub::DataWriter<SasStatusType> sasStatusWriter(publisher, sasStatusTopic, aegis::dds::compatibleWriterQos());
+  dds::topic::Topic<SasConfigType> sasConfigTopic(participant, UMAA::SEM::SASConfig::SASConfigReportTypeTopic);
+  dds::pub::DataWriter<SasConfigType> sasConfigWriter(publisher, sasConfigTopic, aegis::dds::compatibleWriterQos());
 
   aegis::tools::VehicleSimulator simulator(sourceId, 42.218514, -80.065171);
 
@@ -50,12 +63,21 @@ int main(int argc, char** argv) {
   const std::chrono::milliseconds period(1000 / safeRate);
   const aegis::core::flt64_t deltaSeconds = 1.0 / static_cast<aegis::core::flt64_t>(safeRate);
 
-  std::cout << "aegis-vehicle-sim: publishing " << UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic
-            << " on domain " << domainId << " at " << safeRate << " Hz" << std::endl;
+  std::cout << "aegis-vehicle-sim: publishing GlobalPose/Speed/Velocity at " << safeRate
+            << " Hz + SASStatus/SASConfig at 1 Hz on domain " << domainId << std::endl;
   std::cout << "  source: 7f3a1c02-9b4e-4d21-a0f5-1122334455aa" << std::endl;
 
+  int32_t ticksSinceSas = safeRate;
   while (g_running.load()) {
-    writer.write(simulator.step(deltaSeconds));
+    poseWriter.write(simulator.step(deltaSeconds));
+    speedWriter.write(simulator.speedReport());
+    velocityWriter.write(simulator.velocityReport());
+    ++ticksSinceSas;
+    if (ticksSinceSas >= safeRate) {
+      sasStatusWriter.write(simulator.sasStatusReport());
+      sasConfigWriter.write(simulator.sasConfigReport());
+      ticksSinceSas = 0;
+    }
     std::this_thread::sleep_for(period);
   }
 

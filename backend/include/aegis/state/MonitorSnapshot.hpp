@@ -1,6 +1,7 @@
 #ifndef AEGIS_STATE_MONITORSNAPSHOT_HPP_
 #define AEGIS_STATE_MONITORSNAPSHOT_HPP_
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -9,7 +10,11 @@
 #include <vector>
 
 #include "aegis/health/TopicHealthRecord.hpp"
+#include "aegis/state/ChannelCatalog.hpp"
+#include "aegis/state/ObjectiveState.hpp"
+#include "aegis/state/PayloadState.hpp"
 #include "aegis/state/PoseSample.hpp"
+#include "aegis/state/RenderableFeature.hpp"
 #include "aegis/state/VehicleId.hpp"
 
 namespace aegis::state {
@@ -18,6 +23,18 @@ struct VehicleView {
   VehicleId vehicle;
   std::string displayName;
   std::optional<PoseSample> pose;
+
+  //! Latest received value per channel, in ChannelCatalog order. Absent means
+  //! never seen -- or, for the derived channels, that the pose/velocity
+  //! pairing guard failed and a gap is the honest answer.
+  std::array<std::optional<ChannelValue>, channel::kCount> latestChannels{};
+
+  //! Bumped once per flush when any low-rate state below changed; the SSE
+  //! layer emits a `state` event when it observes a new value.
+  uint64_t stateSeq = 0U;
+  std::shared_ptr<const std::vector<RenderableFeature>> features;
+  std::shared_ptr<const std::vector<ObjectiveState>> objectives;
+  std::shared_ptr<const std::vector<PayloadState>> payloads;
 };
 
 //! \brief An immutable, shared view of everything the API layer serves.

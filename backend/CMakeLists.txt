@@ -8,8 +8,14 @@ aegis_add_library(model
     src/core/JsonWriter.cpp
     src/core/SampleDispatcher.cpp
     src/core/SteadyMonotonicClock.cpp
+    src/core/WallClock.cpp
     src/health/FreshnessPolicy.cpp
+    src/health/HealthRegistry.cpp
     src/health/TopicHealthRecorder.cpp
+    src/state/BodyFrame.cpp
+    src/state/ChannelCatalog.cpp
+    src/state/ChannelSeries.cpp
+    src/state/ChannelStore.cpp
     src/state/StateStore.cpp
     src/state/VehicleId.cpp
     src/api/SnapshotSerializer.cpp
@@ -35,8 +41,15 @@ aegis_add_library(ingest
     src/dds/ListeningReader.cpp
     src/dds/QosCatalog.cpp
     src/umaa/GlobalPoseDecoder.cpp
+    src/umaa/SASConfigDecoder.cpp
+    src/umaa/SASStatusDecoder.cpp
+    src/umaa/SpeedDecoder.cpp
+    src/umaa/UmaaIdentity.cpp
+    src/umaa/UmaaTypeCatalog.cpp
+    src/umaa/VelocityDecoder.cpp
   PUBLIC_DEPS
     aegis::model
+    aegis::config
     umaa-cpp::umaa-cpp
     CycloneDDS-CXX::ddscxx
     CycloneDDS::ddsc)
