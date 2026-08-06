@@ -12,9 +12,8 @@ const std::string& RouteObjectiveHandler::specializationTopic() const {
 }
 
 void RouteObjectiveHandler::createReaders(const SpecializationContext& context) {
-  routeHealth_ = std::make_shared<health::TopicHealthRecorder>("RouteObjective", specializationTopic(),
-                                                               "RouteObjectiveType", context.staleAfterS,
-                                                               context.staleAfterS * 2.0);
+  routeHealth_ = std::make_shared<health::TopicHealthRecorder>(
+      "RouteObjective", specializationTopic(), "RouteObjectiveType", context.staleAfterS, context.staleAfterS * 2.0);
   context.healthRegistry->add(routeHealth_);
   elementHealth_ = std::make_shared<health::TopicHealthRecorder>(
       "RouteObjectiveWaypoints", ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElementTopic,
@@ -22,13 +21,12 @@ void RouteObjectiveHandler::createReaders(const SpecializationContext& context) 
   context.healthRegistry->add(elementHealth_);
 
   SpecializationIndex* index = context.index;
-  elementReader_ =
-      std::make_unique<dds::ListeningReader<::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement>>(
-          context.participant->participant(), context.participant->subscriber(),
-          ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElementTopic, "RouteObjectiveWaypoints",
-          dds::lateJoinReaderQos(), elementHealth_, context.clock, context.dispatcher,
-          [this, index](const ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement& element,
-                        const core::SampleMeta& meta) { onWaypointElement(element, meta, index); });
+  elementReader_ = std::make_unique<dds::ListeningReader<::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement>>(
+      context.participant->participant(), context.participant->subscriber(),
+      ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElementTopic, "RouteObjectiveWaypoints",
+      dds::lateJoinReaderQos(), elementHealth_, context.clock, context.dispatcher,
+      [this, index](const ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement& element,
+                    const core::SampleMeta& meta) { onWaypointElement(element, meta, index); });
   routeReader_ = std::make_unique<dds::ListeningReader<::UMAA::MM::BaseType::RouteObjectiveType>>(
       context.participant->participant(), context.participant->subscriber(), specializationTopic(), "RouteObjective",
       dds::lateJoinReaderQos(), routeHealth_, context.clock, context.dispatcher,

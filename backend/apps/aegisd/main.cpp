@@ -19,6 +19,7 @@
 #include "aegis/http/HealthCheck.hpp"
 #include "aegis/http/HttpServer.hpp"
 #include "aegis/state/StateStore.hpp"
+#include "aegis/umaa/CircleObjectiveHandler.hpp"
 #include "aegis/umaa/MissionComposer.hpp"
 #include "aegis/umaa/ObjectivePool.hpp"
 #include "aegis/umaa/ObjectiveTracker.hpp"
@@ -170,6 +171,7 @@ int main(int argc, char** argv) {
   // class + a registerHandler line below (+ a frontend registry entry).
   specializationRegistry->registerHandler(std::make_unique<aegis::umaa::WaterZoneHandler>());
   specializationRegistry->registerHandler(std::make_unique<aegis::umaa::RouteObjectiveHandler>());
+  specializationRegistry->registerHandler(std::make_unique<aegis::umaa::CircleObjectiveHandler>());
 
   std::shared_ptr<aegis::umaa::ObjectiveTracker> objectiveTracker = std::make_shared<aegis::umaa::ObjectiveTracker>();
   std::shared_ptr<aegis::umaa::ObjectivePool> objectivePool =

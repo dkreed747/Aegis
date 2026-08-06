@@ -44,6 +44,7 @@ if(AEGIS_BUILD_TESTS)
     LABELS "unit;umaa"
     DEPS aegis::ingest
     SOURCES
+      umaa/CircleObjectiveHandler_test.cpp
       umaa/ConditionalSetAssembler_test.cpp
       umaa/GlobalPoseDecoder_test.cpp
       umaa/MissionComposer_test.cpp

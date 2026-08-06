@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <dds/dds.hpp>
 
+#include "UMAA/MM/BaseType/CircleObjectiveType.hpp"
 #include "UMAA/MM/BaseType/RouteObjectiveType.hpp"
 #include "UMAA/MM/BaseType/TaskPlanType.hpp"
 #include "UMAA/MM/Conditional/WaterZoneConditionalType.hpp"
@@ -51,6 +52,7 @@ class MissionScenario {
   ::dds::pub::DataWriter<::UMAA::MM::Conditional::WaterZoneConditionalType> zoneWriter_;
   ::dds::pub::DataWriter<::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement> objectiveElementWriter_;
   ::dds::pub::DataWriter<::UMAA::MM::BaseType::RouteObjectiveType> routeWriter_;
+  ::dds::pub::DataWriter<::UMAA::MM::BaseType::CircleObjectiveType> circleWriter_;
   ::dds::pub::DataWriter<::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement> waypointWriter_;
   ::dds::pub::DataWriter<::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType> executionWriter_;
 };

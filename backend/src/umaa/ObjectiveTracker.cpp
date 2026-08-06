@@ -31,9 +31,9 @@ void ObjectiveTracker::evictTerminal(uint64_t nowMonotonicNs, uint64_t retainNs)
     if (!isTerminal(entry.second.stateWord)) {
       continue;
     }
-    const uint64_t age =
-        (nowMonotonicNs > entry.second.receptionMonotonicNs) ? (nowMonotonicNs - entry.second.receptionMonotonicNs)
-                                                             : 0U;
+    const uint64_t age = (nowMonotonicNs > entry.second.receptionMonotonicNs)
+                             ? (nowMonotonicNs - entry.second.receptionMonotonicNs)
+                             : 0U;
     if (age > retainNs) {
       expired.push_back(entry.first);
     }

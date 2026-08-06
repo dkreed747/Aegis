@@ -44,6 +44,7 @@ aegis_add_library(ingest
     src/dds/DdsParticipant.cpp
     src/dds/ListeningReader.cpp
     src/dds/QosCatalog.cpp
+    src/umaa/CircleObjectiveHandler.cpp
     src/umaa/ConditionalReportRuntime.cpp
     src/umaa/ConditionalSetAssembler.cpp
     src/umaa/ElevationDecoder.cpp

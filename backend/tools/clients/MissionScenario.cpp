@@ -92,6 +92,10 @@ MissionScenario::MissionScenario(const ::dds::domain::DomainParticipant& partici
                    ::dds::topic::Topic<::UMAA::MM::BaseType::RouteObjectiveType>(
                        participant, ::UMAA::MM::BaseType::RouteObjectiveTypeTopic),
                    dds::compatibleWriterQos()),
+      circleWriter_(publisher,
+                    ::dds::topic::Topic<::UMAA::MM::BaseType::CircleObjectiveType>(
+                        participant, ::UMAA::MM::BaseType::CircleObjectiveTypeTopic),
+                    dds::compatibleWriterQos()),
       waypointWriter_(publisher,
                       ::dds::topic::Topic<::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement>(
                           participant, ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElementTopic),
@@ -271,6 +275,54 @@ void MissionScenario::publishRoute(const ::UMAA::Common::Measurement::DateTime& 
   route.specializationReferenceTimestamp(stamp);
   route.waypointsListMetadata(listMetadata);
   routeWriter_.write(route);
+
+  // A second objective specialization: a QUEUED loiter circle. Exists to keep
+  // the extension point honest -- adding it touched this scenario block, one
+  // handler pair, one registerHandler line and one CMake line. Nothing else.
+  const std::array<uint8_t, 16> circleSpecId = deriveGuid(0xD8U);
+  const std::array<uint8_t, 16> circleObjectiveId = deriveGuid(0xEAU);
+
+  ::UMAA::MM::BaseType::ObjectiveType loiter;
+  loiter.approvalRequired(false);
+  loiter.name("Loiter Charlie");
+  loiter.objectiveDescription("Hold pattern south of the op area");
+  loiter.objectiveID(circleObjectiveId);
+  loiter.objectivePriority(50);
+  loiter.specializationID(circleSpecId);
+  loiter.specializationTimestamp(stamp);
+  loiter.specializationTopic(::UMAA::MM::BaseType::CircleObjectiveTypeTopic);
+
+  ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement loiterElement;
+  loiterElement.element(loiter);
+  loiterElement.setID(deriveGuid(0xB3U));
+  loiterElement.elementID(deriveGuid(0xC6U));
+  loiterElement.elementTimestamp(stamp);
+  objectiveElementWriter_.write(loiterElement);
+
+  ::UMAA::MM::BaseType::CircleObjectiveType circle;
+  ::UMAA::Common::Measurement::GeoPosition2D circleCenter;
+  circleCenter.geodeticLatitude(lat - 0.0022);
+  circleCenter.geodeticLongitude(lon - 0.0010);
+  circle.position(circleCenter);
+  circle.radius(80.0);
+  circle.turnDirection(
+      ::UMAA::Common::MaritimeEnumeration::WaterTurnDirectionEnumModule::WaterTurnDirectionEnumType::RIGHT_TURN);
+  circle.specializationReferenceID(circleSpecId);
+  circle.specializationReferenceTimestamp(stamp);
+  circleWriter_.write(circle);
+
+  ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType queued;
+  queued.state(::UMAA::Common::MaritimeEnumeration::TaskStateEnumModule::TaskStateEnumType::QUEUED);
+  queued.feedback("Awaiting survey completion");
+  queued.timeStamp(stamp);
+  queued.missionID(deriveGuid(0xAAU));
+  queued.objectiveID(circleObjectiveId);
+  queued.taskID(deriveGuid(0xACU));
+  ::UMAA::Common::IdentifierType loiterSource;
+  loiterSource.id(deriveGuid(0xA1U));
+  loiterSource.parentID(vehicleId_);
+  queued.source(loiterSource);
+  executionWriter_.write(queued);
 }
 
 void MissionScenario::publishExecutionTick(core::flt64_t elapsedSeconds) {
