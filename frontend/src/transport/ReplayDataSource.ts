@@ -2,7 +2,7 @@ import { Emitter } from '@/lib/emitter';
 import type { DataSource, DataSourceEventName, DataSourceEvents } from '@/transport/DataSource';
 import type { ConfigDoc, HistoryDoc, SnapshotDoc, VehiclesDoc } from '@/transport/wire';
 
-// TODO(aegis-#2): real replay lands with the recording pipeline; this stub keeps the DataSource seam.
+// TODO(aegis-#4): real replay lands with the recording pipeline; this stub keeps the DataSource seam.
 export class ReplayDataSource implements DataSource {
   readonly kind = 'replay' as const;
 

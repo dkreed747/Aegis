@@ -24,7 +24,7 @@ namespace aegis::dds {
 //! The exposure is one call with a signature stable since ddscxx 0.7, declared
 //! in an installed public header
 //! (org/eclipse/cyclonedds/core/DDScObjectDelegate.hpp:48), contained here.
-// TODO(aegis-#1): depends on the ddscxx internal delegate API; revisit if
+// TODO(aegis-#5): depends on the ddscxx internal delegate API; revisit if
 // CycloneDDS-CXX ever exposes a supported native-handle accessor.
 class DdsParticipant {
  public:

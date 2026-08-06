@@ -27,7 +27,7 @@ state::VehicleId vehicleFromSaSource(const ::UMAA::Common::IdentifierType& sourc
 //! \brief MM/SEM service sources: source.id is the SERVICE and source.parentID
 //! is the vehicle it runs on. VehicleId equality keys on id alone, so the
 //! result unifies with pose-created vehicles.
-//! TODO(aegis-#2): verify this association rule against a real vehicle
+//! TODO(aegis-#3): verify this association rule against a real vehicle
 //! capture; deployments could key subsystems differently.
 state::VehicleId vehicleFromServiceSource(const ::UMAA::Common::IdentifierType& source);
 

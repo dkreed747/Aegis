@@ -13,7 +13,7 @@ namespace aegis::state {
 //! Every UMAA *Report* type carries `@key IdentifierType source`, so
 //! partitioning by vehicle is free and exact. Keyed on `id` alone; `parentID`
 //! is retained for display only.
-// TODO(aegis-#2): confirm whether any deployment distinguishes subsystems by
+// TODO(aegis-#6): confirm whether any deployment distinguishes subsystems by
 // (id, parentID) rather than id alone -- getting this wrong merges or splits
 // vehicles in the selector.
 class VehicleId {

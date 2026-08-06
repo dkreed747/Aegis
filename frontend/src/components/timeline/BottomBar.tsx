@@ -34,7 +34,7 @@ export function BottomBar() {
   const drawerOpen = useStore((state) => state.drawerOpen);
   const toggleDrawer = useStore((state) => state.toggleDrawer);
 
-  // TODO(aegis-#2): in REPLAY the labels track the recording extent once a real ReplayDataSource lands.
+  // TODO(aegis-#4): in REPLAY the labels track the recording extent once a real ReplayDataSource lands.
   const isReplay = mode === 'replay';
 
   return (
