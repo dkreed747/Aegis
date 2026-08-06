@@ -4,8 +4,7 @@ static const aegis::core::flt64_t kNanosPerSecond = 1000000000.0;
 
 namespace aegis::health {
 
-core::flt64_t ageSeconds(const TopicHealthRecord& record,
-                         uint64_t nowMonotonicNs) {
+core::flt64_t ageSeconds(const TopicHealthRecord& record, uint64_t nowMonotonicNs) {
   if (!record.lastSampleMonotonicNs.has_value()) {
     return -1.0;
   }
@@ -16,8 +15,7 @@ core::flt64_t ageSeconds(const TopicHealthRecord& record,
   return static_cast<core::flt64_t>(nowMonotonicNs - last) / kNanosPerSecond;
 }
 
-TopicLiveness evaluateLiveness(const TopicHealthRecord& record,
-                               uint64_t nowMonotonicNs,
+TopicLiveness evaluateLiveness(const TopicHealthRecord& record, uint64_t nowMonotonicNs,
                                int32_t discoveredWriterCount) {
   if (record.liveness == TopicLiveness::UNSUPPORTED_TYPE) {
     return TopicLiveness::UNSUPPORTED_TYPE;
@@ -26,8 +24,7 @@ TopicLiveness evaluateLiveness(const TopicHealthRecord& record,
   if (!record.configured) {
     // Discovery-only row: we do not subscribe, so age is meaningless and the
     // only fact we have is whether anyone is publishing.
-    return (discoveredWriterCount > 0) ? TopicLiveness::LIVE
-                                       : TopicLiveness::NO_WRITERS;
+    return (discoveredWriterCount > 0) ? TopicLiveness::LIVE : TopicLiveness::NO_WRITERS;
   }
 
   if (record.matchedWriterCount == 0) {

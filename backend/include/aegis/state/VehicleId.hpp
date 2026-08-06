@@ -43,9 +43,7 @@ namespace std {
 
 template <>
 struct hash<::aegis::state::VehicleId> {
-  std::size_t operator()(const ::aegis::state::VehicleId& value) const {
-    return ::aegis::core::hashGuid(value.id());
-  }
+  std::size_t operator()(const ::aegis::state::VehicleId& value) const { return ::aegis::core::hashGuid(value.id()); }
 };
 
 }  // namespace std

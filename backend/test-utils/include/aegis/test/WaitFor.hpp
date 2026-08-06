@@ -15,12 +15,10 @@ namespace aegis::test {
 //!
 //! Test bodies must not call sleep directly -- if you need to wait for
 //! something, express what you are waiting FOR.
-inline bool waitFor(
-    const std::function<bool()>& predicate,
-    std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),
-    std::chrono::milliseconds poll = std::chrono::milliseconds(1)) {
-  const std::chrono::steady_clock::time_point deadline =
-      std::chrono::steady_clock::now() + timeout;
+inline bool waitFor(const std::function<bool()>& predicate,
+                    std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),
+                    std::chrono::milliseconds poll = std::chrono::milliseconds(1)) {
+  const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + timeout;
   while (std::chrono::steady_clock::now() < deadline) {
     if (predicate()) {
       return true;

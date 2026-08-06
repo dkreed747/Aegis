@@ -40,8 +40,7 @@ class IReaderEvents {
   virtual void onLivelinessChanged(const LivelinessEvent& event) = 0;
   virtual void onSampleLost(int32_t totalCount) = 0;
   virtual void onSampleRejected(int32_t totalCount, int32_t reasonId) = 0;
-  virtual void onRequestedIncompatibleQos(int32_t totalCount,
-                                          int32_t lastPolicyId) = 0;
+  virtual void onRequestedIncompatibleQos(int32_t totalCount, int32_t lastPolicyId) = 0;
   virtual void onRequestedDeadlineMissed(int32_t totalCount) = 0;
 };
 

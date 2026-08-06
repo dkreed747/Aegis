@@ -20,9 +20,8 @@ int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp);
 //! asserting on a MockStateSink. No DDS involved.
 class GlobalPoseDecoder {
  public:
-  void operator()(
-      const ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType& sample,
-      const core::SampleMeta& meta, state::IStateSink* sink) const;
+  void operator()(const ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType& sample, const core::SampleMeta& meta,
+                  state::IStateSink* sink) const;
 };
 
 }  // namespace aegis::umaa

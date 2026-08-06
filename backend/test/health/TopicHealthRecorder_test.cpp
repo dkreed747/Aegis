@@ -7,9 +7,8 @@
 static const uint64_t kNanosPerSecond = 1000000000ULL;
 
 static aegis::health::TopicHealthRecorder makeRecorder() {
-  return aegis::health::TopicHealthRecorder(
-      "GlobalPose", "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType",
-      "GlobalPoseReportType", 2.0, 10.0);
+  return aegis::health::TopicHealthRecorder("GlobalPose", "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType",
+                                            "GlobalPoseReportType", 2.0, 10.0);
 }
 
 TEST(TopicHealthRecorderTest, StartsNeverSeen) {
@@ -21,8 +20,7 @@ TEST(TopicHealthRecorderTest, StartsNeverSeen) {
 
   // THEN: it carries its identity and reports NEVER_SEEN
   EXPECT_EQ(record.channelId, "GlobalPose");
-  EXPECT_EQ(record.topicName,
-            "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType");
+  EXPECT_EQ(record.topicName, "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType");
   EXPECT_EQ(record.liveness, aegis::health::TopicLiveness::NEVER_SEEN);
   EXPECT_FALSE(record.lastSampleMonotonicNs.has_value());
 }
@@ -61,12 +59,10 @@ TEST(TopicHealthRecorderTest, AccumulatesSampleAndDropCounts) {
 
   // WHEN: two takes report samples, key-only notifications, and queue drops
   recorder.recordReceived(5U, 1U, 2U, kNanosPerSecond, 1700000000000000000LL);
-  recorder.recordReceived(3U, 0U, 1U, 2U * kNanosPerSecond,
-                          1700000001000000000LL);
+  recorder.recordReceived(3U, 0U, 1U, 2U * kNanosPerSecond, 1700000001000000000LL);
 
   // THEN: totals accumulate and the newest reception time wins
-  const aegis::health::TopicHealthRecord record =
-      recorder.snapshot(2U * kNanosPerSecond, 0);
+  const aegis::health::TopicHealthRecord record = recorder.snapshot(2U * kNanosPerSecond, 0);
   EXPECT_EQ(record.sampleCount, 8U);
   EXPECT_EQ(record.keyOnlySampleCount, 1U);
   EXPECT_EQ(record.droppedByQueueCount, 3U);
@@ -119,10 +115,8 @@ TEST(TopicHealthRecorderTest, DerivesLivenessFromTheSuppliedClock) {
   recorder.recordReceived(1U, 0U, 0U, kNanosPerSecond, 0);
 
   // WHEN: it is snapshotted at 1.5 s and again at 12 s
-  const aegis::health::TopicHealthRecord fresh =
-      recorder.snapshot(kNanosPerSecond + (kNanosPerSecond / 2U), 0);
-  const aegis::health::TopicHealthRecord old =
-      recorder.snapshot(12U * kNanosPerSecond, 0);
+  const aegis::health::TopicHealthRecord fresh = recorder.snapshot(kNanosPerSecond + (kNanosPerSecond / 2U), 0);
+  const aegis::health::TopicHealthRecord old = recorder.snapshot(12U * kNanosPerSecond, 0);
 
   // THEN: liveness is derived on read, so no timer thread is needed for
   // staleness at all

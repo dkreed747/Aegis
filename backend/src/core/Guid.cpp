@@ -8,8 +8,7 @@ static const char kHexDigits[] = "0123456789abcdef";
 static const std::size_t kDashAfter[] = {4U, 6U, 8U, 10U};
 
 static bool isDashPosition(std::size_t byteIndex) {
-  for (std::size_t i = 0U; i < (sizeof(kDashAfter) / sizeof(kDashAfter[0]));
-       ++i) {
+  for (std::size_t i = 0U; i < (sizeof(kDashAfter) / sizeof(kDashAfter[0])); ++i) {
     if (kDashAfter[i] == byteIndex) {
       return true;
     }
@@ -40,8 +39,7 @@ Guid::Guid(const Bytes& bytes) : bytes_(bytes) {}
 const Guid::Bytes& Guid::bytes() const { return bytes_; }
 
 bool Guid::isNil() const {
-  return std::all_of(bytes_.begin(), bytes_.end(),
-                     [](uint8_t b) { return b == 0U; });
+  return std::all_of(bytes_.begin(), bytes_.end(), [](uint8_t b) { return b == 0U; });
 }
 
 std::string Guid::toString() const {
@@ -98,9 +96,7 @@ bool Guid::tryParse(const std::string& text, Guid* out) {
   return true;
 }
 
-bool Guid::operator==(const Guid& other) const {
-  return bytes_ == other.bytes_;
-}
+bool Guid::operator==(const Guid& other) const { return bytes_ == other.bytes_; }
 
 bool Guid::operator!=(const Guid& other) const { return !(*this == other); }
 

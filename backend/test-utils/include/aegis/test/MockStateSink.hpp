@@ -14,9 +14,7 @@ namespace aegis::test {
 //! no network, no sleeps.
 class MockStateSink : public ::aegis::state::IStateSink {
  public:
-  MOCK_METHOD(void, applyPose,
-              (const ::aegis::state::VehicleId& vehicle,
-               const ::aegis::state::PoseSample& pose),
+  MOCK_METHOD(void, applyPose, (const ::aegis::state::VehicleId& vehicle, const ::aegis::state::PoseSample& pose),
               (override));
 };
 

@@ -39,8 +39,7 @@ struct HttpServerConfig {
 //! the pimpl so no vendored type can reach a public Aegis header.
 class HttpServer {
  public:
-  using SnapshotProvider =
-      std::function<std::shared_ptr<const state::MonitorSnapshot>()>;
+  using SnapshotProvider = std::function<std::shared_ptr<const state::MonitorSnapshot>()>;
 
   HttpServer(HttpServerConfig config, SnapshotProvider snapshotProvider);
   ~HttpServer();

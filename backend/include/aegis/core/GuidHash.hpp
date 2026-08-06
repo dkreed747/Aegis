@@ -23,9 +23,7 @@ namespace std {
 
 template <>
 struct hash<::aegis::core::Guid> {
-  std::size_t operator()(const ::aegis::core::Guid& guid) const {
-    return ::aegis::core::hashGuid(guid);
-  }
+  std::size_t operator()(const ::aegis::core::Guid& guid) const { return ::aegis::core::hashGuid(guid); }
 };
 
 }  // namespace std

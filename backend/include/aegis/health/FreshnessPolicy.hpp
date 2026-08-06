@@ -20,13 +20,10 @@ namespace aegis::health {
 //! Stateless free function so it is exhaustively testable with a fake clock.
 //! \param discoveredWriterCount writers discovery sees on this topic, which may
 //!        exceed matchedWriterCount when QoS is incompatible.
-TopicLiveness evaluateLiveness(const TopicHealthRecord& record,
-                               uint64_t nowMonotonicNs,
-                               int32_t discoveredWriterCount);
+TopicLiveness evaluateLiveness(const TopicHealthRecord& record, uint64_t nowMonotonicNs, int32_t discoveredWriterCount);
 
 //! \brief Seconds since the last sample, or a negative value if none yet.
-core::flt64_t ageSeconds(const TopicHealthRecord& record,
-                         uint64_t nowMonotonicNs);
+core::flt64_t ageSeconds(const TopicHealthRecord& record, uint64_t nowMonotonicNs);
 
 }  // namespace aegis::health
 

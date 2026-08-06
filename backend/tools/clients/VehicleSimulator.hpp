@@ -21,13 +21,11 @@ namespace aegis::tools {
 //! show without needing a mission plan.
 class VehicleSimulator {
  public:
-  VehicleSimulator(const std::array<uint8_t, 16>& sourceId,
-                   core::flt64_t originLatitudeDeg,
+  VehicleSimulator(const std::array<uint8_t, 16>& sourceId, core::flt64_t originLatitudeDeg,
                    core::flt64_t originLongitudeDeg);
 
   //! \brief Advances the model by \p deltaSeconds and returns the next report.
-  ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType step(
-      core::flt64_t deltaSeconds);
+  ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType step(core::flt64_t deltaSeconds);
 
  private:
   std::array<uint8_t, 16> sourceId_;

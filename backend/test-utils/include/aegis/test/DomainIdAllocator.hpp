@@ -18,8 +18,7 @@ namespace aegis::test {
 //! pid fixes both halves of that.
 inline int32_t allocateDomainId() {
   std::random_device device;
-  const uint32_t mixed =
-      device() ^ static_cast<uint32_t>(::getpid() * 2654435761U);
+  const uint32_t mixed = device() ^ static_cast<uint32_t>(::getpid() * 2654435761U);
   return static_cast<int32_t>(1U + (mixed % 220U));
 }
 
@@ -29,8 +28,7 @@ inline int32_t allocateDomainId() {
 //! separation: even if two processes land on the same domain, they cannot see
 //! each other's samples. Domain randomisation is then just belt and braces.
 inline std::string uniqueTopicName(const std::string& base) {
-  const ::testing::TestInfo* info =
-      ::testing::UnitTest::GetInstance()->current_test_info();
+  const ::testing::TestInfo* info = ::testing::UnitTest::GetInstance()->current_test_info();
   std::string suffix;
   if (info != nullptr) {
     suffix = std::string(info->test_suite_name()) + "_" + info->name();

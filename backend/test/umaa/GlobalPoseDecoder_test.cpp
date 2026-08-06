@@ -32,9 +32,8 @@ static PoseReport makeReport() {
   report.attitude(attitude);
 
   UMAA::Common::IdentifierType source;
-  const std::array<uint8_t, 16> id = {0x7f, 0x3a, 0x1c, 0x02, 0x9b, 0x4e,
-                                      0x4d, 0x21, 0xa0, 0xf5, 0x11, 0x22,
-                                      0x33, 0x44, 0x55, 0xaa};
+  const std::array<uint8_t, 16> id = {0x7f, 0x3a, 0x1c, 0x02, 0x9b, 0x4e, 0x4d, 0x21,
+                                      0xa0, 0xf5, 0x11, 0x22, 0x33, 0x44, 0x55, 0xaa};
   source.id(id);
   report.source(source);
 
@@ -50,8 +49,7 @@ TEST(GlobalPoseDecoderTest, ConvertsRadiansToDegrees) {
   aegis::state::PoseSample captured;
 
   // WHEN: it is decoded
-  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_))
-      .WillOnce(::testing::SaveArg<1>(&captured));
+  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_)).WillOnce(::testing::SaveArg<1>(&captured));
   const aegis::umaa::GlobalPoseDecoder decoder;
   decoder(report, meta, &sink);
 
@@ -71,8 +69,7 @@ TEST(GlobalPoseDecoderTest, PartitionsByTheSourceIdentifier) {
   aegis::state::VehicleId captured;
 
   // WHEN: it is decoded
-  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_))
-      .WillOnce(::testing::SaveArg<0>(&captured));
+  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_)).WillOnce(::testing::SaveArg<0>(&captured));
   const aegis::umaa::GlobalPoseDecoder decoder;
   decoder(report, meta, &sink);
 
@@ -90,8 +87,7 @@ TEST(GlobalPoseDecoderTest, LeavesAbsentOptionalsUnset) {
   aegis::state::PoseSample captured;
 
   // WHEN: it is decoded
-  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_))
-      .WillOnce(::testing::SaveArg<1>(&captured));
+  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_)).WillOnce(::testing::SaveArg<1>(&captured));
   const aegis::umaa::GlobalPoseDecoder decoder;
   decoder(report, meta, &sink);
 
@@ -112,8 +108,7 @@ TEST(GlobalPoseDecoderTest, PrefersAltitudeAboveSeaFloorOverAboveGround) {
   aegis::state::PoseSample captured;
 
   // WHEN: it is decoded
-  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_))
-      .WillOnce(::testing::SaveArg<1>(&captured));
+  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_)).WillOnce(::testing::SaveArg<1>(&captured));
   const aegis::umaa::GlobalPoseDecoder decoder;
   decoder(report, meta, &sink);
 
@@ -133,8 +128,7 @@ TEST(GlobalPoseDecoderTest, KeepsCourseSeparateFromHeading) {
   aegis::state::PoseSample captured;
 
   // WHEN: it is decoded
-  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_))
-      .WillOnce(::testing::SaveArg<1>(&captured));
+  EXPECT_CALL(sink, applyPose(::testing::_, ::testing::_)).WillOnce(::testing::SaveArg<1>(&captured));
   const aegis::umaa::GlobalPoseDecoder decoder;
   decoder(report, meta, &sink);
 

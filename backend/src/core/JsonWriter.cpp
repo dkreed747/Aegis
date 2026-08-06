@@ -6,8 +6,7 @@
 static const uint8_t kMaxDecimals = 17U;
 static const std::size_t kNumberBufferSize = 64U;
 
-static void appendTrimmed(const char* text, std::size_t length,
-                          std::string* out) {
+static void appendTrimmed(const char* text, std::size_t length, std::string* out) {
   std::size_t end = length;
   bool hasPoint = false;
   for (std::size_t i = 0U; i < length; ++i) {
@@ -81,9 +80,8 @@ void JsonWriter::writeBool(bool value) {
 void JsonWriter::writeInt(int64_t value) {
   separate();
   char buffer[kNumberBufferSize];
-  const int written =
-      std::snprintf(buffer, sizeof(buffer), "%lld",
-                    static_cast<long long>(value));  // NOLINT(runtime/int)
+  const int written = std::snprintf(buffer, sizeof(buffer), "%lld",
+                                    static_cast<long long>(value));  // NOLINT(runtime/int)
   if (written > 0) {
     out_->append(buffer, static_cast<std::size_t>(written));
   }
@@ -92,9 +90,8 @@ void JsonWriter::writeInt(int64_t value) {
 void JsonWriter::writeUInt(uint64_t value) {
   separate();
   char buffer[kNumberBufferSize];
-  const int written = std::snprintf(
-      buffer, sizeof(buffer), "%llu",
-      static_cast<unsigned long long>(value));  // NOLINT(runtime/int)
+  const int written = std::snprintf(buffer, sizeof(buffer), "%llu",
+                                    static_cast<unsigned long long>(value));  // NOLINT(runtime/int)
   if (written > 0) {
     out_->append(buffer, static_cast<std::size_t>(written));
   }
@@ -111,8 +108,7 @@ void JsonWriter::writeNumber(flt64_t value, uint8_t decimals) {
   }
   const uint8_t places = (decimals > kMaxDecimals) ? kMaxDecimals : decimals;
   char buffer[kNumberBufferSize];
-  const int written = std::snprintf(buffer, sizeof(buffer), "%.*f",
-                                    static_cast<int>(places), value);
+  const int written = std::snprintf(buffer, sizeof(buffer), "%.*f", static_cast<int>(places), value);
   if (written <= 0) {
     out_->append("null");
     return;
@@ -150,9 +146,8 @@ void JsonWriter::writeString(const std::string& value) {
       default:
         if (static_cast<unsigned char>(c) < 0x20U) {
           char escape[8];
-          const int written = std::snprintf(
-              escape, sizeof(escape), "\\u%04x",
-              static_cast<unsigned int>(static_cast<unsigned char>(c)));
+          const int written = std::snprintf(escape, sizeof(escape), "\\u%04x",
+                                            static_cast<unsigned int>(static_cast<unsigned char>(c)));
           if (written > 0) {
             out_->append(escape, static_cast<std::size_t>(written));
           }

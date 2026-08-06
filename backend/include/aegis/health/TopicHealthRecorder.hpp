@@ -28,8 +28,7 @@ namespace aegis::health {
 //! relaxed atomic updates -- no allocation, no lock, no logging.
 class TopicHealthRecorder : public core::IReaderEvents {
  public:
-  TopicHealthRecorder(std::string channelId, std::string topicName,
-                      std::string typeName, core::flt64_t staleAfterS,
+  TopicHealthRecorder(std::string channelId, std::string topicName, std::string typeName, core::flt64_t staleAfterS,
                       core::flt64_t deadAfterS);
 
   void onDataAvailable() override;
@@ -37,19 +36,16 @@ class TopicHealthRecorder : public core::IReaderEvents {
   void onLivelinessChanged(const core::LivelinessEvent& event) override;
   void onSampleLost(int32_t totalCount) override;
   void onSampleRejected(int32_t totalCount, int32_t reasonId) override;
-  void onRequestedIncompatibleQos(int32_t totalCount,
-                                  int32_t lastPolicyId) override;
+  void onRequestedIncompatibleQos(int32_t totalCount, int32_t lastPolicyId) override;
   void onRequestedDeadlineMissed(int32_t totalCount) override;
 
   //! \brief Called from the listener thread after a successful take().
-  void recordReceived(std::size_t sampleCount, std::size_t keyOnlyCount,
-                      std::size_t droppedCount, uint64_t receptionMonotonicNs,
-                      int64_t sourceEpochNs);
+  void recordReceived(std::size_t sampleCount, std::size_t keyOnlyCount, std::size_t droppedCount,
+                      uint64_t receptionMonotonicNs, int64_t sourceEpochNs);
   void recordReadError();
 
   //! \brief Builds an immutable copy. Dispatch thread only.
-  TopicHealthRecord snapshot(uint64_t nowMonotonicNs,
-                             int32_t discoveredWriterCount) const;
+  TopicHealthRecord snapshot(uint64_t nowMonotonicNs, int32_t discoveredWriterCount) const;
 
   const std::string& channelId() const;
   void markUnsupportedType();

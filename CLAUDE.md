@@ -7,7 +7,7 @@ The workflow below is the process you should follow when starting any new task:
 1. Write code and tests
 1. Build: `cmake --preset amd64-debug && cmake --build --preset amd64-debug`
 1. Test: `ctest --preset amd64-debug`
-1. Format: `git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/' | xargs clang-format -i` (config: /workspace/projects/.clang-format)
+1. Format: `git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/' | xargs clang-format -i` (config: repo-root `.clang-format`)
 
 # Coding Standards
 
@@ -50,7 +50,7 @@ Rules below are binding. **MUST**/**NEVER** are absolute. **PREFER** means: do t
 
 ## Formatting
 
-- clang-format is the single source of truth. Config lives at `/workspace/projects/.clang-format`. Do not fight it, do not hand-format around it.
+- clang-format is the single source of truth. Config is the repo-root `.clang-format` (Google style, 120 columns). Do not fight it, do not hand-format around it.
 - Google C++ Style Guide is the baseline for anything clang-format does not decide.
 
 ## CMake

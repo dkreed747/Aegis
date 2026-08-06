@@ -35,9 +35,7 @@ struct SampleEnvelope {
 template <class DataType>
 class SampleQueue {
  public:
-  explicit SampleQueue(std::size_t capacity) : capacity_(capacity) {
-    buffer_.reserve(capacity);
-  }
+  explicit SampleQueue(std::size_t capacity) : capacity_(capacity) { buffer_.reserve(capacity); }
 
   SampleQueue(const SampleQueue&) = delete;
   SampleQueue& operator=(const SampleQueue&) = delete;
@@ -95,9 +93,7 @@ class SampleQueue {
     return buffer_.size();
   }
 
-  uint64_t droppedCount() const {
-    return dropped_.load(std::memory_order_relaxed);
-  }
+  uint64_t droppedCount() const { return dropped_.load(std::memory_order_relaxed); }
   std::size_t highWaterMark() const {
     std::scoped_lock lock(mutex_);
     return highWaterMark_;

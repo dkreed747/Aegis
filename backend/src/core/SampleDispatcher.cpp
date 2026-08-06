@@ -6,8 +6,7 @@ static const uint32_t kMaxDrainPassesPerTick = 8U;
 
 namespace aegis::core {
 
-SampleDispatcher::SampleDispatcher(std::shared_ptr<IMonotonicClock> clock,
-                                   std::chrono::milliseconds tickInterval)
+SampleDispatcher::SampleDispatcher(std::shared_ptr<IMonotonicClock> clock, std::chrono::milliseconds tickInterval)
     : clock_(std::move(clock)), tickInterval_(tickInterval) {}
 
 SampleDispatcher::~SampleDispatcher() { stop(); }
@@ -35,9 +34,7 @@ void SampleDispatcher::unregisterDrainable(IDrainable* drainable) {
   }
 }
 
-void SampleDispatcher::setTickHandler(std::function<void(uint64_t)> onTick) {
-  onTick_ = std::move(onTick);
-}
+void SampleDispatcher::setTickHandler(std::function<void(uint64_t)> onTick) { onTick_ = std::move(onTick); }
 
 void SampleDispatcher::start() {
   if (running_.exchange(true)) {
@@ -70,18 +67,13 @@ void SampleDispatcher::signal() {
   condition_.notify_one();
 }
 
-bool SampleDispatcher::isRunning() const {
-  return running_.load(std::memory_order_acquire);
-}
+bool SampleDispatcher::isRunning() const { return running_.load(std::memory_order_acquire); }
 
 bool SampleDispatcher::isDispatchThread() const {
-  return dispatchThreadId_.load(std::memory_order_acquire) ==
-         std::this_thread::get_id();
+  return dispatchThreadId_.load(std::memory_order_acquire) == std::this_thread::get_id();
 }
 
-uint64_t SampleDispatcher::tickCount() const {
-  return tickCount_.load(std::memory_order_relaxed);
-}
+uint64_t SampleDispatcher::tickCount() const { return tickCount_.load(std::memory_order_relaxed); }
 
 std::size_t SampleDispatcher::drainAll() {
   std::scoped_lock lock(drainablesMutex_);
@@ -93,8 +85,7 @@ std::size_t SampleDispatcher::drainAll() {
 }
 
 void SampleDispatcher::run() {
-  dispatchThreadId_.store(std::this_thread::get_id(),
-                          std::memory_order_release);
+  dispatchThreadId_.store(std::this_thread::get_id(), std::memory_order_release);
   while (running_.load(std::memory_order_acquire)) {
     {
       std::unique_lock<std::mutex> lock(mutex_);

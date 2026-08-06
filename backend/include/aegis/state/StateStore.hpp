@@ -28,8 +28,7 @@ namespace aegis::state {
 //! that is invisible, and it removes the majority of the serialization work.
 class StateStore : public IStateSink {
  public:
-  using HealthProvider =
-      std::function<std::vector<health::TopicHealthRecord>()>;
+  using HealthProvider = std::function<std::vector<health::TopicHealthRecord>()>;
 
   explicit StateStore(std::shared_ptr<core::IMonotonicClock> clock);
 

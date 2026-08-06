@@ -89,8 +89,7 @@ TEST(JsonWriterTest, EmitsNullForNonFiniteAndCountsIt) {
 
   // WHEN: they are written
   writer.beginArray();
-  writer.writeNumber(std::numeric_limits<aegis::core::flt64_t>::quiet_NaN(),
-                     2U);
+  writer.writeNumber(std::numeric_limits<aegis::core::flt64_t>::quiet_NaN(), 2U);
   writer.writeNumber(std::numeric_limits<aegis::core::flt64_t>::infinity(), 2U);
   writer.writeNumber(1.25, 2U);
   writer.endArray();

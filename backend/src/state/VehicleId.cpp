@@ -13,12 +13,8 @@ const core::Guid& VehicleId::parentId() const { return parentId_; }
 
 const std::string& VehicleId::text() const { return text_; }
 
-bool VehicleId::operator==(const VehicleId& other) const {
-  return id_ == other.id_;
-}
+bool VehicleId::operator==(const VehicleId& other) const { return id_ == other.id_; }
 
-bool VehicleId::operator<(const VehicleId& other) const {
-  return id_ < other.id_;
-}
+bool VehicleId::operator<(const VehicleId& other) const { return id_ < other.id_; }
 
 }  // namespace aegis::state

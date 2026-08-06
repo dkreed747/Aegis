@@ -20,8 +20,7 @@ static aegis::state::MonitorSnapshot makeSnapshot(bool withOptionals) {
   snapshot.monotonicNs = 5U * kNanosPerSecond;
 
   const aegis::state::VehicleId vehicle = makeVehicle();
-  std::shared_ptr<aegis::state::VehicleView> view =
-      std::make_shared<aegis::state::VehicleView>();
+  std::shared_ptr<aegis::state::VehicleView> view = std::make_shared<aegis::state::VehicleView>();
   view->vehicle = vehicle;
   view->displayName = "UUV-01";
 
@@ -50,8 +49,7 @@ TEST(SnapshotSerializerTest, EmitsPerFieldPrecision) {
   const aegis::state::MonitorSnapshot snapshot = makeSnapshot(true);
 
   // WHEN: it is serialized
-  const std::string json =
-      aegis::api::serializeSnapshot(snapshot, makeVehicle());
+  const std::string json = aegis::api::serializeSnapshot(snapshot, makeVehicle());
 
   // THEN: latitude keeps 7 places and angles keep 2, in the same document
   EXPECT_NE(json.find("\"lat\":42.218514"), std::string::npos);
@@ -64,8 +62,7 @@ TEST(SnapshotSerializerTest, OmitsAbsentOptionalsRatherThanZeroFilling) {
   const aegis::state::MonitorSnapshot snapshot = makeSnapshot(false);
 
   // WHEN: it is serialized
-  const std::string json =
-      aegis::api::serializeSnapshot(snapshot, makeVehicle());
+  const std::string json = aegis::api::serializeSnapshot(snapshot, makeVehicle());
 
   // THEN: the keys are absent entirely. A zero would be indistinguishable from
   // a real reading of zero metres, and the UI must render an em dash.
@@ -78,8 +75,7 @@ TEST(SnapshotSerializerTest, KeepsHeadingAndCourseDistinct) {
   const aegis::state::MonitorSnapshot snapshot = makeSnapshot(true);
 
   // WHEN: it is serialized
-  const std::string json =
-      aegis::api::serializeSnapshot(snapshot, makeVehicle());
+  const std::string json = aegis::api::serializeSnapshot(snapshot, makeVehicle());
 
   // THEN: both appear, so the console can show heading without silently
   // substituting course
@@ -92,8 +88,7 @@ TEST(SnapshotSerializerTest, DerivesPoseAgeFromTheSnapshotInstant) {
   const aegis::state::MonitorSnapshot snapshot = makeSnapshot(true);
 
   // WHEN: it is serialized
-  const std::string json =
-      aegis::api::serializeSnapshot(snapshot, makeVehicle());
+  const std::string json = aegis::api::serializeSnapshot(snapshot, makeVehicle());
 
   // THEN: age is one second, computed at serialization rather than stored
   EXPECT_NE(json.find("\"ageMs\":1000"), std::string::npos);
@@ -149,8 +144,7 @@ TEST(SnapshotSerializerTest, ReportsVehicleStatusFromPoseAge) {
 
   // THEN: the vehicle reads ACTIVE and carries its canonical identifier
   EXPECT_NE(json.find("\"status\":\"ACTIVE\""), std::string::npos);
-  EXPECT_NE(json.find("7f3a0000-0000-0000-0000-000000000000"),
-            std::string::npos);
+  EXPECT_NE(json.find("7f3a0000-0000-0000-0000-000000000000"), std::string::npos);
 }
 
 TEST(SnapshotSerializerTest, ReportsStaleForAnOldPose) {
@@ -173,9 +167,7 @@ TEST(SnapshotSerializerTest, OmitsTopicAgeWhenNothingHasEverArrived) {
   record.channelId = "SASConfig";
   record.liveness = aegis::health::TopicLiveness::NEVER_SEEN;
   records.push_back(record);
-  snapshot.health =
-      std::make_shared<const std::vector<aegis::health::TopicHealthRecord>>(
-          records);
+  snapshot.health = std::make_shared<const std::vector<aegis::health::TopicHealthRecord>>(records);
 
   // WHEN: health is serialized
   const std::string json = aegis::api::serializeHealth(snapshot);
@@ -197,14 +189,11 @@ TEST(SnapshotSerializerTest, SurfacesIncompatibleQosOnlyWhenItHappened) {
   records.push_back(healthy);
   aegis::health::TopicHealthRecord mismatched;
   mismatched.channelId = "Speed";
-  mismatched.liveness =
-      aegis::health::TopicLiveness::WRITER_PRESENT_NOT_MATCHED;
+  mismatched.liveness = aegis::health::TopicLiveness::WRITER_PRESENT_NOT_MATCHED;
   mismatched.incompatibleQosCount = 3;
   mismatched.lastIncompatibleQosPolicyId = 11;
   records.push_back(mismatched);
-  snapshot.health =
-      std::make_shared<const std::vector<aegis::health::TopicHealthRecord>>(
-          records);
+  snapshot.health = std::make_shared<const std::vector<aegis::health::TopicHealthRecord>>(records);
 
   // WHEN: health is serialized
   const std::string json = aegis::api::serializeHealth(snapshot);
@@ -212,8 +201,7 @@ TEST(SnapshotSerializerTest, SurfacesIncompatibleQosOnlyWhenItHappened) {
   // THEN: the offending policy id rides along for the tooltip, and the
   // fresh/total counts distinguish the two rows
   EXPECT_NE(json.find("\"incompatibleQosPolicy\":11"), std::string::npos);
-  EXPECT_NE(json.find("\"liveness\":\"WRITER_PRESENT_NOT_MATCHED\""),
-            std::string::npos);
+  EXPECT_NE(json.find("\"liveness\":\"WRITER_PRESENT_NOT_MATCHED\""), std::string::npos);
   EXPECT_NE(json.find("\"fresh\":1"), std::string::npos);
   EXPECT_NE(json.find("\"total\":2"), std::string::npos);
 }
@@ -223,16 +211,13 @@ TEST(SnapshotSerializerTest, DeclaresChannelOrderInHello) {
   const aegis::state::MonitorSnapshot snapshot = makeSnapshot(true);
 
   // WHEN: a hello frame is serialized
-  const std::string json =
-      aegis::api::serializeHello(snapshot, "s_1", 20, 10000);
+  const std::string json = aegis::api::serializeHello(snapshot, "s_1", 20, 10000);
 
   // THEN: it declares both positional orders. The client binds by these and
   // never by a hardcoded index, which is what lets the backend add a channel
   // without a frontend deploy.
-  EXPECT_NE(json.find("\"poseOrder\":[\"lat\",\"lon\",\"hdgTrue\""),
-            std::string::npos);
-  EXPECT_NE(json.find("\"channelOrder\":[\"roll\",\"pitch\",\"yaw\""),
-            std::string::npos);
+  EXPECT_NE(json.find("\"poseOrder\":[\"lat\",\"lon\",\"hdgTrue\""), std::string::npos);
+  EXPECT_NE(json.find("\"channelOrder\":[\"roll\",\"pitch\",\"yaw\""), std::string::npos);
   EXPECT_NE(json.find("\"heave\""), std::string::npos);
 }
 
@@ -254,15 +239,9 @@ TEST(SnapshotSerializerTest, StampsEveryDocumentWithTheApiVersion) {
   // WHEN: each document type is serialized
   // THEN: all carry "v", so a mismatched client fails on the first frame
   // rather than silently mis-rendering
-  EXPECT_NE(
-      aegis::api::serializeSnapshot(snapshot, makeVehicle()).find("\"v\":1"),
-      std::string::npos);
-  EXPECT_NE(aegis::api::serializeTick(snapshot, makeVehicle()).find("\"v\":1"),
-            std::string::npos);
-  EXPECT_NE(aegis::api::serializeHealth(snapshot).find("\"v\":1"),
-            std::string::npos);
-  EXPECT_NE(aegis::api::serializeVehicleList(snapshot).find("\"v\":1"),
-            std::string::npos);
-  EXPECT_NE(aegis::api::serializeConfig(20, 10000, 32).find("\"v\":1"),
-            std::string::npos);
+  EXPECT_NE(aegis::api::serializeSnapshot(snapshot, makeVehicle()).find("\"v\":1"), std::string::npos);
+  EXPECT_NE(aegis::api::serializeTick(snapshot, makeVehicle()).find("\"v\":1"), std::string::npos);
+  EXPECT_NE(aegis::api::serializeHealth(snapshot).find("\"v\":1"), std::string::npos);
+  EXPECT_NE(aegis::api::serializeVehicleList(snapshot).find("\"v\":1"), std::string::npos);
+  EXPECT_NE(aegis::api::serializeConfig(20, 10000, 32).find("\"v\":1"), std::string::npos);
 }

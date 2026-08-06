@@ -53,15 +53,11 @@ namespace aegis::dds {
 template <class DataType>
 class ListeningReader : public core::IReaderEvents, public core::IDrainable {
  public:
-  using SampleHandler =
-      std::function<void(const DataType&, const core::SampleMeta&)>;
+  using SampleHandler = std::function<void(const DataType&, const core::SampleMeta&)>;
 
-  ListeningReader(const ::dds::domain::DomainParticipant& participant,
-                  const ::dds::sub::Subscriber& subscriber,
-                  const std::string& topicName, std::string channelId,
-                  const ::dds::sub::qos::DataReaderQos& readerQos,
-                  std::shared_ptr<health::TopicHealthRecorder> health,
-                  std::shared_ptr<core::IMonotonicClock> clock,
+  ListeningReader(const ::dds::domain::DomainParticipant& participant, const ::dds::sub::Subscriber& subscriber,
+                  const std::string& topicName, std::string channelId, const ::dds::sub::qos::DataReaderQos& readerQos,
+                  std::shared_ptr<health::TopicHealthRecorder> health, std::shared_ptr<core::IMonotonicClock> clock,
                   core::SampleDispatcher* dispatcher, SampleHandler handler)
       : channelId_(std::move(channelId)),
         health_(std::move(health)),
@@ -129,8 +125,7 @@ class ListeningReader : public core::IReaderEvents, public core::IDrainable {
         meta.receptionMonotonicNs = nowNs;
         meta.channelId = channelId_;
         meta.validData = it->info().valid();
-        meta.disposed = (it->info().state().instance_state() !=
-                         ::dds::sub::status::InstanceState::alive());
+        meta.disposed = (it->info().state().instance_state() != ::dds::sub::status::InstanceState::alive());
         if (meta.validData) {
           ++validCount;
           if (handler_) {
@@ -165,25 +160,16 @@ class ListeningReader : public core::IReaderEvents, public core::IDrainable {
     }
   }
 
-  void onSubscriptionMatched(const core::MatchEvent& event) override {
-    health_->onSubscriptionMatched(event);
-  }
-  void onLivelinessChanged(const core::LivelinessEvent& event) override {
-    health_->onLivelinessChanged(event);
-  }
-  void onSampleLost(int32_t totalCount) override {
-    health_->onSampleLost(totalCount);
-  }
+  void onSubscriptionMatched(const core::MatchEvent& event) override { health_->onSubscriptionMatched(event); }
+  void onLivelinessChanged(const core::LivelinessEvent& event) override { health_->onLivelinessChanged(event); }
+  void onSampleLost(int32_t totalCount) override { health_->onSampleLost(totalCount); }
   void onSampleRejected(int32_t totalCount, int32_t reasonId) override {
     health_->onSampleRejected(totalCount, reasonId);
   }
-  void onRequestedIncompatibleQos(int32_t totalCount,
-                                  int32_t lastPolicyId) override {
+  void onRequestedIncompatibleQos(int32_t totalCount, int32_t lastPolicyId) override {
     health_->onRequestedIncompatibleQos(totalCount, lastPolicyId);
   }
-  void onRequestedDeadlineMissed(int32_t totalCount) override {
-    health_->onRequestedDeadlineMissed(totalCount);
-  }
+  void onRequestedDeadlineMissed(int32_t totalCount) override { health_->onRequestedDeadlineMissed(totalCount); }
 
  private:
   std::string channelId_;

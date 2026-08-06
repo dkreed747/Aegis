@@ -29,8 +29,7 @@ namespace aegis::dds {
 class DdsParticipant {
  public:
   explicit DdsParticipant(int32_t domainId);
-  DdsParticipant(int32_t domainId,
-                 const ::dds::domain::qos::DomainParticipantQos& qos);
+  DdsParticipant(int32_t domainId, const ::dds::domain::qos::DomainParticipantQos& qos);
 
   DdsParticipant(const DdsParticipant&) = delete;
   DdsParticipant& operator=(const DdsParticipant&) = delete;

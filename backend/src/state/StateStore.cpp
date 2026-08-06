@@ -4,18 +4,13 @@
 #include <utility>
 
 static int64_t wallClockEpochNanos() {
-  const std::chrono::system_clock::time_point now =
-      std::chrono::system_clock::now();
-  return static_cast<int64_t>(
-      std::chrono::duration_cast<std::chrono::nanoseconds>(
-          now.time_since_epoch())
-          .count());
+  const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+  return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
 }
 
 namespace aegis::state {
 
-StateStore::StateStore(std::shared_ptr<core::IMonotonicClock> clock)
-    : clock_(std::move(clock)) {
+StateStore::StateStore(std::shared_ptr<core::IMonotonicClock> clock) : clock_(std::move(clock)) {
   current_ = std::make_shared<MonitorSnapshot>();
 }
 
@@ -29,23 +24,19 @@ void StateStore::applyPose(const VehicleId& vehicle, const PoseSample& pose) {
   dirty_ = true;
 }
 
-void StateStore::setDisplayName(const VehicleId& vehicle,
-                                const std::string& name) {
+void StateStore::setDisplayName(const VehicleId& vehicle, const std::string& name) {
   VehicleRecord& record = vehicles_[vehicle];
   record.displayName = name;
   record.dirty = true;
   dirty_ = true;
 }
 
-void StateStore::setHealthProvider(HealthProvider provider) {
-  healthProvider_ = std::move(provider);
-}
+void StateStore::setHealthProvider(HealthProvider provider) { healthProvider_ = std::move(provider); }
 
 void StateStore::flush(uint64_t nowMonotonicNs) {
   std::shared_ptr<const std::vector<health::TopicHealthRecord>> health;
   if (healthProvider_) {
-    health = std::make_shared<const std::vector<health::TopicHealthRecord>>(
-        healthProvider_());
+    health = std::make_shared<const std::vector<health::TopicHealthRecord>>(healthProvider_());
   }
 
   // Always rebuild on tick. Structural sharing makes it cheap, and it is what

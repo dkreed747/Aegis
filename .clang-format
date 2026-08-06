@@ -3,6 +3,9 @@
 # Findings are advisory: tweak here, or use `// clang-format off` / `on` locally.
 BasedOnStyle: Google
 Standard: c++20
+# 120 columns, matching the umaa-cpp submodule; UMAA type paths overflow 80.
+# Decided 2026-08-06 -- changing this later reformats the whole tree.
+ColumnLimit: 120
 # Keep pointer/reference binding predictable regardless of surrounding code.
 DerivePointerAlignment: false
 PointerAlignment: Left

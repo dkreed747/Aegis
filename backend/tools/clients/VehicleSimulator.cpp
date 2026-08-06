@@ -13,25 +13,19 @@ static const aegis::core::flt64_t kRollAmplitudeRadians = 0.02;
 
 namespace aegis::tools {
 
-VehicleSimulator::VehicleSimulator(const std::array<uint8_t, 16>& sourceId,
-                                   core::flt64_t originLatitudeDeg,
+VehicleSimulator::VehicleSimulator(const std::array<uint8_t, 16>& sourceId, core::flt64_t originLatitudeDeg,
                                    core::flt64_t originLongitudeDeg)
-    : sourceId_(sourceId),
-      originLatitudeDeg_(originLatitudeDeg),
-      originLongitudeDeg_(originLongitudeDeg) {}
+    : sourceId_(sourceId), originLatitudeDeg_(originLatitudeDeg), originLongitudeDeg_(originLongitudeDeg) {}
 
-::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType VehicleSimulator::step(
-    core::flt64_t deltaSeconds) {
+::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType VehicleSimulator::step(core::flt64_t deltaSeconds) {
   elapsedSeconds_ += deltaSeconds;
   const core::flt64_t phase = (kTwoPi * elapsedSeconds_) / kCirclePeriodSeconds;
 
   ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType report;
 
   ::UMAA::Common::Measurement::GeoPosition2D position;
-  position.geodeticLatitude(originLatitudeDeg_ +
-                            (kCircleRadiusDegrees * std::sin(phase)));
-  position.geodeticLongitude(originLongitudeDeg_ +
-                             (kCircleRadiusDegrees * std::cos(phase)));
+  position.geodeticLatitude(originLatitudeDeg_ + (kCircleRadiusDegrees * std::sin(phase)));
+  position.geodeticLongitude(originLongitudeDeg_ + (kCircleRadiusDegrees * std::cos(phase)));
   report.position(position);
 
   // Heading is the tangent to the circle, so the map arrowhead and the 3D
@@ -42,8 +36,7 @@ VehicleSimulator::VehicleSimulator(const std::array<uint8_t, 16>& sourceId,
   ::UMAA::Common::Orientation::RollXNEDType roll;
   roll.roll(kRollAmplitudeRadians * std::sin(phase * 3.0));
   ::UMAA::Common::Orientation::PitchYNEDType pitch;
-  pitch.pitch(-kPitchAmplitudeRadians +
-              (kPitchAmplitudeRadians * 0.3 * std::sin(phase * 2.0)));
+  pitch.pitch(-kPitchAmplitudeRadians + (kPitchAmplitudeRadians * 0.3 * std::sin(phase * 2.0)));
   ::UMAA::Common::Orientation::YawZNEDType yaw;
   yaw.yaw(heading);
   attitude.roll(roll);
@@ -55,10 +48,8 @@ VehicleSimulator::VehicleSimulator(const std::array<uint8_t, 16>& sourceId,
   report.depth(kNominalDepthMeters + std::sin(phase * 1.5));
   report.altitudeASF(kNominalAltitudeMeters - std::sin(phase * 1.5));
 
-  const std::chrono::system_clock::duration now =
-      std::chrono::system_clock::now().time_since_epoch();
-  const int64_t totalNanos =
-      std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+  const std::chrono::system_clock::duration now = std::chrono::system_clock::now().time_since_epoch();
+  const int64_t totalNanos = std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
   ::UMAA::Common::Measurement::DateTime stamp;
   stamp.seconds(totalNanos / 1000000000LL);
   stamp.nanoseconds(static_cast<int32_t>(totalNanos % 1000000000LL));

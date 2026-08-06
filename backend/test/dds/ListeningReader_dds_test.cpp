@@ -34,10 +34,9 @@ class ListeningReaderDdsTest : public ::testing::Test {
     domainId_ = aegis::test::allocateDomainId();
     topicName_ = aegis::test::uniqueTopicName("aegis_pose");
     clock_ = std::make_shared<aegis::core::SteadyMonotonicClock>();
-    health_ = std::make_shared<aegis::health::TopicHealthRecorder>(
-        "GlobalPose", topicName_, "GlobalPoseReportType", 0.5, 10.0);
-    dispatcher_ = std::make_unique<aegis::core::SampleDispatcher>(
-        clock_, std::chrono::milliseconds(20));
+    health_ = std::make_shared<aegis::health::TopicHealthRecorder>("GlobalPose", topicName_, "GlobalPoseReportType",
+                                                                   0.5, 10.0);
+    dispatcher_ = std::make_unique<aegis::core::SampleDispatcher>(clock_, std::chrono::milliseconds(20));
   }
 
   void TearDown() override {
@@ -57,18 +56,15 @@ TEST_F(ListeningReaderDdsTest, DeliversSamplesThroughTheDispatchThread) {
   // GIVEN: a listening reader and a matching writer on a private topic
   aegis::dds::DdsParticipant participant(domainId_);
   ::dds::pub::Publisher publisher(participant.participant());
-  ::dds::topic::Topic<PoseType> writerTopic(participant.participant(),
-                                            topicName_);
+  ::dds::topic::Topic<PoseType> writerTopic(participant.participant(), topicName_);
 
   std::mutex mutex;
   std::vector<double> latitudes;
   std::atomic<std::thread::id> handlerThread{std::thread::id()};
 
   aegis::dds::ListeningReader<PoseType> reader(
-      participant.participant(), participant.subscriber(), topicName_,
-      "GlobalPose", aegis::dds::monitorReaderQos(), health_, clock_,
-      dispatcher_.get(),
-      [&](const PoseType& sample, const aegis::core::SampleMeta& meta) {
+      participant.participant(), participant.subscriber(), topicName_, "GlobalPose", aegis::dds::monitorReaderQos(),
+      health_, clock_, dispatcher_.get(), [&](const PoseType& sample, const aegis::core::SampleMeta& meta) {
         static_cast<void>(meta);
         handlerThread.store(std::this_thread::get_id());
         std::scoped_lock lock(mutex);
@@ -78,13 +74,11 @@ TEST_F(ListeningReaderDdsTest, DeliversSamplesThroughTheDispatchThread) {
   reader.start();
   dispatcher_->start();
 
-  ::dds::pub::DataWriter<PoseType> writer(publisher, writerTopic,
-                                          aegis::dds::compatibleWriterQos());
+  ::dds::pub::DataWriter<PoseType> writer(publisher, writerTopic, aegis::dds::compatibleWriterQos());
 
   // WHEN: the reader has matched the writer and five samples are published
-  ASSERT_TRUE(aegis::test::waitFor([&] {
-    return health_->snapshot(clock_->nowNanos(), 0).matchedWriterCount > 0;
-  })) << "reader never matched the writer";
+  ASSERT_TRUE(aegis::test::waitFor([&] { return health_->snapshot(clock_->nowNanos(), 0).matchedWriterCount > 0; }))
+      << "reader never matched the writer";
 
   for (int32_t i = 0; i < 5; ++i) {
     writer.write(makePose(42.0 + static_cast<double>(i), -80.0));
@@ -96,23 +90,19 @@ TEST_F(ListeningReaderDdsTest, DeliversSamplesThroughTheDispatchThread) {
     std::scoped_lock lock(mutex);
     return latitudes.size() == 5U;
   });
-  const aegis::health::TopicHealthRecord diagnostic =
-      health_->snapshot(clock_->nowNanos(), 0);
+  const aegis::health::TopicHealthRecord diagnostic = health_->snapshot(clock_->nowNanos(), 0);
   ASSERT_TRUE(gotAll) << "did not receive all five samples"
                       << "\n  handler calls  : " << latitudes.size()
                       << "\n  sampleCount    : " << diagnostic.sampleCount
-                      << "\n  droppedByQueue : "
-                      << diagnostic.droppedByQueueCount
+                      << "\n  droppedByQueue : " << diagnostic.droppedByQueueCount
                       << "\n  readErrors     : " << diagnostic.readErrorCount
-                      << "\n  matchedWriters : "
-                      << diagnostic.matchedWriterCount
+                      << "\n  matchedWriters : " << diagnostic.matchedWriterCount
                       << "\n  dispatcherTicks: " << dispatcher_->tickCount();
 
   EXPECT_NE(handlerThread.load(), std::this_thread::get_id());
   EXPECT_TRUE(dispatcher_->isRunning());
 
-  const aegis::health::TopicHealthRecord record =
-      health_->snapshot(clock_->nowNanos(), 0);
+  const aegis::health::TopicHealthRecord record = health_->snapshot(clock_->nowNanos(), 0);
   EXPECT_EQ(record.sampleCount, 5U);
   EXPECT_EQ(record.droppedByQueueCount, 0U);
   EXPECT_EQ(record.liveness, aegis::health::TopicLiveness::LIVE);
@@ -125,15 +115,12 @@ TEST_F(ListeningReaderDdsTest, ReportsNeverSeenWithNoWriter) {
   // GIVEN: a listening reader with no writer anywhere on its topic
   aegis::dds::DdsParticipant participant(domainId_);
   aegis::dds::ListeningReader<PoseType> reader(
-      participant.participant(), participant.subscriber(), topicName_,
-      "GlobalPose", aegis::dds::monitorReaderQos(), health_, clock_,
-      dispatcher_.get(),
-      [](const PoseType&, const aegis::core::SampleMeta&) {});
+      participant.participant(), participant.subscriber(), topicName_, "GlobalPose", aegis::dds::monitorReaderQos(),
+      health_, clock_, dispatcher_.get(), [](const PoseType&, const aegis::core::SampleMeta&) {});
   reader.start();
 
   // WHEN: its health is sampled
-  const aegis::health::TopicHealthRecord record =
-      health_->snapshot(clock_->nowNanos(), 0);
+  const aegis::health::TopicHealthRecord record = health_->snapshot(clock_->nowNanos(), 0);
 
   // THEN: it reads NEVER_SEEN rather than STALE, so the UI can show "--"
   EXPECT_EQ(record.matchedWriterCount, 0);
@@ -147,10 +134,8 @@ TEST_F(ListeningReaderDdsTest, SurvivesRepeatedConstructionAndTeardown) {
   // GIVEN: a live writer publishing continuously
   aegis::dds::DdsParticipant participant(domainId_);
   ::dds::pub::Publisher publisher(participant.participant());
-  ::dds::topic::Topic<PoseType> writerTopic(participant.participant(),
-                                            topicName_);
-  ::dds::pub::DataWriter<PoseType> writer(publisher, writerTopic,
-                                          aegis::dds::compatibleWriterQos());
+  ::dds::topic::Topic<PoseType> writerTopic(participant.participant(), topicName_);
+  ::dds::pub::DataWriter<PoseType> writer(publisher, writerTopic, aegis::dds::compatibleWriterQos());
 
   std::atomic<bool> publishing{true};
   std::thread producer([&] {
@@ -174,10 +159,8 @@ TEST_F(ListeningReaderDdsTest, SurvivesRepeatedConstructionAndTeardown) {
   // quiesces in-flight callbacks before the reader closes.
   for (int32_t i = 0; i < 50; ++i) {
     aegis::dds::ListeningReader<PoseType> reader(
-        participant.participant(), participant.subscriber(), topicName_,
-        "GlobalPose", aegis::dds::monitorReaderQos(), health_, clock_,
-        dispatcher_.get(),
-        [](const PoseType&, const aegis::core::SampleMeta&) {});
+        participant.participant(), participant.subscriber(), topicName_, "GlobalPose", aegis::dds::monitorReaderQos(),
+        health_, clock_, dispatcher_.get(), [](const PoseType&, const aegis::core::SampleMeta&) {});
     reader.start();
     reader.drain();
     reader.stop();

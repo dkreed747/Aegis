@@ -31,8 +31,7 @@ namespace aegis::core {
 //! so staleness needs no timer thread of its own.
 class SampleDispatcher {
  public:
-  SampleDispatcher(std::shared_ptr<IMonotonicClock> clock,
-                   std::chrono::milliseconds tickInterval);
+  SampleDispatcher(std::shared_ptr<IMonotonicClock> clock, std::chrono::milliseconds tickInterval);
   ~SampleDispatcher();
 
   SampleDispatcher(const SampleDispatcher&) = delete;

@@ -17,14 +17,12 @@
 
 int main() {
   aegis::core::Guid parsed;
-  if (!aegis::core::Guid::tryParse("7f3a1c02-9b4e-4d21-a0f5-1122334455aa",
-                                   &parsed)) {
+  if (!aegis::core::Guid::tryParse("7f3a1c02-9b4e-4d21-a0f5-1122334455aa", &parsed)) {
     std::cerr << "aegis-smoke: guid parse failed" << std::endl;
     return 1;
   }
 
-  std::shared_ptr<aegis::core::SteadyMonotonicClock> clock =
-      std::make_shared<aegis::core::SteadyMonotonicClock>();
+  std::shared_ptr<aegis::core::SteadyMonotonicClock> clock = std::make_shared<aegis::core::SteadyMonotonicClock>();
   aegis::state::StateStore store(clock);
 
   const aegis::state::VehicleId vehicle(parsed);
@@ -36,11 +34,9 @@ int main() {
   store.applyPose(vehicle, pose);
   store.flush(clock->nowNanos());
 
-  const std::string json =
-      aegis::api::serializeSnapshot(*store.snapshot(), vehicle);
+  const std::string json = aegis::api::serializeSnapshot(*store.snapshot(), vehicle);
   if (json.find("7f3a1c02-9b4e-4d21-a0f5-1122334455aa") == std::string::npos) {
-    std::cerr << "aegis-smoke: serialized snapshot missing vehicle id"
-              << std::endl;
+    std::cerr << "aegis-smoke: serialized snapshot missing vehicle id" << std::endl;
     return 2;
   }
   if (json.find("\"lat\":42.218514") == std::string::npos) {

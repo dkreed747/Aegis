@@ -14,46 +14,29 @@ static const uint8_t kMetersPrecision = 2U;
 //! once here and echoed in hello.channelOrder so a client binds by declared
 //! order and never by a hardcoded index -- that is what lets the backend add a
 //! 14th channel with no frontend deploy.
-static const char* kChannelIds[] = {
-    "roll", "pitch", "yaw",      "rollRate", "pitchRate", "yawRate", "sog",
-    "stw",  "depth", "altitude", "surge",    "sway",      "heave"};
-static const char* kChannelLabels[] = {"Roll",
-                                       "Pitch",
-                                       "Yaw",
-                                       "RollRate",
-                                       "PitchRate",
-                                       "YawRate",
-                                       "Speed over ground",
-                                       "Speed through water",
-                                       "Depth",
-                                       "Altitude",
-                                       "Surge",
-                                       "Sway",
-                                       "Heave"};
-static const char* kChannelUnits[] = {"deg",   "deg", "deg", "deg/s", "deg/s",
-                                      "deg/s", "m/s", "m/s", "m",     "m",
-                                      "m/s",   "m/s", "m/s"};
+static const char* kChannelIds[] = {"roll", "pitch", "yaw",      "rollRate", "pitchRate", "yawRate", "sog",
+                                    "stw",  "depth", "altitude", "surge",    "sway",      "heave"};
+static const char* kChannelLabels[] = {
+    "Roll",  "Pitch",    "Yaw",   "RollRate", "PitchRate", "YawRate", "Speed over ground", "Speed through water",
+    "Depth", "Altitude", "Surge", "Sway",     "Heave"};
+static const char* kChannelUnits[] = {"deg", "deg", "deg", "deg/s", "deg/s", "deg/s", "m/s",
+                                      "m/s", "m",   "m",   "m/s",   "m/s",   "m/s"};
 static const std::size_t kChannelCount = 13U;
 
-static const char* kPoseOrder[] = {"lat", "lon",  "hdgTrue", "course", "depth",
-                                   "alt", "roll", "pitch",   "yaw",    "ageMs"};
+static const char* kPoseOrder[] = {"lat", "lon", "hdgTrue", "course", "depth", "alt", "roll", "pitch", "yaw", "ageMs"};
 static const std::size_t kPoseFieldCount = 10U;
 
 static int64_t toMillis(int64_t nanos) { return nanos / kNanosPerMilli; }
 
-static aegis::core::flt64_t poseAgeSeconds(
-    const aegis::state::MonitorSnapshot& snapshot,
-    const aegis::state::PoseSample& pose) {
+static aegis::core::flt64_t poseAgeSeconds(const aegis::state::MonitorSnapshot& snapshot,
+                                           const aegis::state::PoseSample& pose) {
   if (snapshot.monotonicNs <= pose.receptionMonotonicNs) {
     return 0.0;
   }
-  return static_cast<aegis::core::flt64_t>(snapshot.monotonicNs -
-                                           pose.receptionMonotonicNs) /
-         kNanosPerSecond;
+  return static_cast<aegis::core::flt64_t>(snapshot.monotonicNs - pose.receptionMonotonicNs) / kNanosPerSecond;
 }
 
-static void writePoseObject(aegis::core::JsonWriter* writer,
-                            const aegis::state::MonitorSnapshot& snapshot,
+static void writePoseObject(aegis::core::JsonWriter* writer, const aegis::state::MonitorSnapshot& snapshot,
                             const aegis::state::PoseSample& pose) {
   writer->beginObject();
   writer->key("tMs");
@@ -80,17 +63,14 @@ static void writePoseObject(aegis::core::JsonWriter* writer,
   }
   if (pose.altitudeAboveFloorMeters.has_value()) {
     writer->key("alt");
-    writer->writeNumber(pose.altitudeAboveFloorMeters.value(),
-                        kMetersPrecision);
+    writer->writeNumber(pose.altitudeAboveFloorMeters.value(), kMetersPrecision);
   }
   writer->key("ageMs");
-  writer->writeInt(
-      static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
+  writer->writeInt(static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
   writer->endObject();
 }
 
-static void writeHealthArray(aegis::core::JsonWriter* writer,
-                             const aegis::state::MonitorSnapshot& snapshot) {
+static void writeHealthArray(aegis::core::JsonWriter* writer, const aegis::state::MonitorSnapshot& snapshot) {
   writer->key("health");
   writer->beginObject();
   int32_t fresh = 0;
@@ -98,8 +78,7 @@ static void writeHealthArray(aegis::core::JsonWriter* writer,
   if (snapshot.health) {
     for (std::size_t i = 0U; i < snapshot.health->size(); ++i) {
       ++total;
-      if ((*snapshot.health)[i].liveness ==
-          aegis::health::TopicLiveness::LIVE) {
+      if ((*snapshot.health)[i].liveness == aegis::health::TopicLiveness::LIVE) {
         ++fresh;
       }
     }
@@ -122,8 +101,7 @@ static void writeHealthArray(aegis::core::JsonWriter* writer,
       writer->writeString(aegis::health::toString(record.liveness));
       writer->key("stale");
       writer->writeBool(record.liveness != aegis::health::TopicLiveness::LIVE);
-      const aegis::core::flt64_t age =
-          aegis::health::ageSeconds(record, snapshot.monotonicNs);
+      const aegis::core::flt64_t age = aegis::health::ageSeconds(record, snapshot.monotonicNs);
       // Omitted rather than null when nothing has ever arrived; the UI shows
       // a red em dash for exactly that case.
       if (age >= 0.0) {
@@ -181,8 +159,7 @@ std::string serializeVehicleList(const state::MonitorSnapshot& snapshot) {
       if (!hasPose) {
         writer.writeString("OFFLINE");
       } else {
-        const core::flt64_t age =
-            poseAgeSeconds(snapshot, found->second->pose.value());
+        const core::flt64_t age = poseAgeSeconds(snapshot, found->second->pose.value());
         writer.writeString((age > 5.0) ? "STALE" : "ACTIVE");
       }
     }
@@ -193,8 +170,7 @@ std::string serializeVehicleList(const state::MonitorSnapshot& snapshot) {
   return out;
 }
 
-std::string serializeSnapshot(const state::MonitorSnapshot& snapshot,
-                              const state::VehicleId& vehicle) {
+std::string serializeSnapshot(const state::MonitorSnapshot& snapshot, const state::VehicleId& vehicle) {
   std::string out;
   core::JsonWriter writer(&out);
   writer.beginObject();
@@ -216,8 +192,7 @@ std::string serializeSnapshot(const state::MonitorSnapshot& snapshot,
   }
   writer.endObject();
 
-  if ((found != snapshot.vehicleViews.end()) &&
-      found->second->pose.has_value()) {
+  if ((found != snapshot.vehicleViews.end()) && found->second->pose.has_value()) {
     writer.key("pose");
     writePoseObject(&writer, snapshot, found->second->pose.value());
   }
@@ -227,8 +202,7 @@ std::string serializeSnapshot(const state::MonitorSnapshot& snapshot,
   return out;
 }
 
-std::string serializeTick(const state::MonitorSnapshot& snapshot,
-                          const state::VehicleId& vehicle) {
+std::string serializeTick(const state::MonitorSnapshot& snapshot, const state::VehicleId& vehicle) {
   std::string out;
   core::JsonWriter writer(&out);
   writer.beginObject();
@@ -241,8 +215,7 @@ std::string serializeTick(const state::MonitorSnapshot& snapshot,
 
   auto found = snapshot.vehicleViews.find(vehicle);
   writer.key("p");
-  if ((found != snapshot.vehicleViews.end()) &&
-      found->second->pose.has_value()) {
+  if ((found != snapshot.vehicleViews.end()) && found->second->pose.has_value()) {
     const state::PoseSample& pose = found->second->pose.value();
     writer.beginArray();
     writer.writeNumber(pose.latitudeDeg, kDegreesPrecision);
@@ -255,16 +228,14 @@ std::string serializeTick(const state::MonitorSnapshot& snapshot,
       writer.writeNull();
     }
     if (pose.altitudeAboveFloorMeters.has_value()) {
-      writer.writeNumber(pose.altitudeAboveFloorMeters.value(),
-                         kMetersPrecision);
+      writer.writeNumber(pose.altitudeAboveFloorMeters.value(), kMetersPrecision);
     } else {
       writer.writeNull();
     }
     writer.writeNumber(pose.rollDeg, kAnglePrecision);
     writer.writeNumber(pose.pitchDeg, kAnglePrecision);
     writer.writeNumber(pose.yawDeg, kAnglePrecision);
-    writer.writeInt(
-        static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
+    writer.writeInt(static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
     writer.endArray();
   } else {
     writer.writeNull();
@@ -286,8 +257,7 @@ std::string serializeHealth(const state::MonitorSnapshot& snapshot) {
   return out;
 }
 
-std::string serializeHello(const state::MonitorSnapshot& snapshot,
-                           const std::string& sessionId, int32_t tickHz,
+std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::string& sessionId, int32_t tickHz,
                            int32_t heartbeatMs) {
   std::string out;
   core::JsonWriter writer(&out);
@@ -322,8 +292,7 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot,
   return out;
 }
 
-std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs,
-                            int32_t maxSessions) {
+std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions) {
   std::string out;
   core::JsonWriter writer(&out);
   writer.beginObject();

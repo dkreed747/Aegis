@@ -16,13 +16,11 @@ static aegis::core::Guid toGuid(const std::array<uint8_t, 16>& bytes) {
 namespace aegis::umaa {
 
 int64_t toEpochNanos(const ::UMAA::Common::Measurement::DateTime& timestamp) {
-  return (static_cast<int64_t>(timestamp.seconds()) * kNanosPerSecond) +
-         static_cast<int64_t>(timestamp.nanoseconds());
+  return (static_cast<int64_t>(timestamp.seconds()) * kNanosPerSecond) + static_cast<int64_t>(timestamp.nanoseconds());
 }
 
-void GlobalPoseDecoder::operator()(
-    const ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType& sample,
-    const core::SampleMeta& meta, state::IStateSink* sink) const {
+void GlobalPoseDecoder::operator()(const ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportType& sample,
+                                   const core::SampleMeta& meta, state::IStateSink* sink) const {
   if ((sink == nullptr) || !meta.validData) {
     return;
   }
@@ -52,8 +50,7 @@ void GlobalPoseDecoder::operator()(
     pose.altitudeAboveFloorMeters = sample.altitudeASF().value();
   }
 
-  const state::VehicleId vehicle(toGuid(sample.source().id()),
-                                 toGuid(sample.source().parentID()));
+  const state::VehicleId vehicle(toGuid(sample.source().id()), toGuid(sample.source().parentID()));
   sink->applyPose(vehicle, pose);
 }
 

@@ -27,9 +27,8 @@ class ReaderEventBridge : public ::dds::sub::NoOpDataReaderListener<DataType> {
     events_->onDataAvailable();
   }
 
-  void on_subscription_matched(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::SubscriptionMatchedStatus& status) override {
+  void on_subscription_matched(::dds::sub::DataReader<DataType>& reader,
+                               const ::dds::core::status::SubscriptionMatchedStatus& status) override {
     static_cast<void>(reader);
     core::MatchEvent event;
     event.currentCount = status.current_count();
@@ -38,9 +37,8 @@ class ReaderEventBridge : public ::dds::sub::NoOpDataReaderListener<DataType> {
     events_->onSubscriptionMatched(event);
   }
 
-  void on_liveliness_changed(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::LivelinessChangedStatus& status) override {
+  void on_liveliness_changed(::dds::sub::DataReader<DataType>& reader,
+                             const ::dds::core::status::LivelinessChangedStatus& status) override {
     static_cast<void>(reader);
     core::LivelinessEvent event;
     event.aliveCount = status.alive_count();
@@ -49,33 +47,26 @@ class ReaderEventBridge : public ::dds::sub::NoOpDataReaderListener<DataType> {
     events_->onLivelinessChanged(event);
   }
 
-  void on_sample_lost(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::SampleLostStatus& status) override {
+  void on_sample_lost(::dds::sub::DataReader<DataType>& reader,
+                      const ::dds::core::status::SampleLostStatus& status) override {
     static_cast<void>(reader);
     events_->onSampleLost(status.total_count());
   }
 
-  void on_sample_rejected(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::SampleRejectedStatus& status) override {
+  void on_sample_rejected(::dds::sub::DataReader<DataType>& reader,
+                          const ::dds::core::status::SampleRejectedStatus& status) override {
     static_cast<void>(reader);
     events_->onSampleRejected(status.total_count(), 0);
   }
 
-  void on_requested_incompatible_qos(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::RequestedIncompatibleQosStatus& status)
-      override {
+  void on_requested_incompatible_qos(::dds::sub::DataReader<DataType>& reader,
+                                     const ::dds::core::status::RequestedIncompatibleQosStatus& status) override {
     static_cast<void>(reader);
-    events_->onRequestedIncompatibleQos(
-        status.total_count(), static_cast<int32_t>(status.last_policy_id()));
+    events_->onRequestedIncompatibleQos(status.total_count(), static_cast<int32_t>(status.last_policy_id()));
   }
 
-  void on_requested_deadline_missed(
-      ::dds::sub::DataReader<DataType>& reader,
-      const ::dds::core::status::RequestedDeadlineMissedStatus& status)
-      override {
+  void on_requested_deadline_missed(::dds::sub::DataReader<DataType>& reader,
+                                    const ::dds::core::status::RequestedDeadlineMissedStatus& status) override {
     static_cast<void>(reader);
     events_->onRequestedDeadlineMissed(status.total_count());
   }
