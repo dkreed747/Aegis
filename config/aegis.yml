@@ -1,0 +1,83 @@
+# Aegis 2.0 monitor configuration.
+#
+# Topics, staleness thresholds, channels and vehicle aliases are all read from
+# here. Adding a topic whose UMAA type is already in the compiled catalog needs
+# no rebuild; adding a brand-new UMAA type needs one decoder file plus one line
+# in src/umaa/UmaaTypeCatalog.cpp.
+#
+# Objective and conditional SPECIALIZATIONS are not listed here at all -- they
+# are discovered at runtime from the specializationTopic string carried by
+# ObjectiveType and ConditionalType, and readers are created on first sight.
+
+aegis:
+  domain_id: 0
+
+  qos:
+    file: config/AEGIS_QOS_PROFILES.xml
+    default_profile: "Aegis_QoS_Library::Aegis_Monitor_Profile"
+    late_join_profile: "Aegis_QoS_Library::Aegis_LateJoin_Profile"
+
+  dispatch:
+    queue_capacity: 1024
+    tick_ms: 250
+
+  api:
+    bind: "127.0.0.1"   # the container CMD overrides this to 0.0.0.0
+    port: 8420
+    publish_hz: 20
+    max_sessions: 32
+    heartbeat_ms: 10000
+
+  health:
+    default_stale_after_s: 2.0
+    default_dead_after_s: 10.0
+    discovery:
+      enabled: true
+      participants: false
+      report_unconfigured_topics: true
+
+  channels:
+    default_capacity: 3600        # 150 s at 24 Hz
+    derived_max_skew_ms: 100      # pose/velocity pairing for surge/sway/heave
+
+  specializations:
+    auto_subscribe: true
+    stale_after_s: 30.0
+
+  vehicles: []                    # optional GUID -> display-name aliases
+
+  topics:
+    - id: GlobalPose
+      type: "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType"
+      stale_after_s: 0.5
+
+    - id: Speed
+      type: "UMAA::SA::SpeedStatus::SpeedReportType"
+      stale_after_s: 0.5
+
+    - id: Velocity
+      type: "UMAA::SA::VelocityStatus::VelocityReportType"
+      stale_after_s: 0.5
+
+    - id: ConditionalReport
+      type: "UMAA::MM::ConditionalReport::ConditionalReportType"
+      stale_after_s: 10.0
+      late_join: true
+      companions:
+        - id: ConditionalReportConditionals
+          role: set_element
+          type: "UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElement"
+          late_join: true
+
+    - id: ObjectiveExecution
+      type: "UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType"
+      stale_after_s: 5.0
+
+    - id: SASStatus
+      type: "UMAA::SEM::SASStatus::SASStatusReportType"
+      stale_after_s: 5.0
+
+    - id: SASConfig
+      type: "UMAA::SEM::SASConfig::SASConfigReportType"
+      stale_after_s: 30.0
+      late_join: true

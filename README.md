@@ -1,93 +1,130 @@
 # Aegis
 
+Web-native mission monitoring console for UMAA vehicles on a CycloneDDS bus.
 
+Aegis 2.0 replaces the 1.0 prototype (a Python/Tkinter GUI X11-forwarded out of
+a container, replaying RTI Recording Service SQLite logs) with a C++ backend
+that listens directly to UMAA topics and a browser front end that any number of
+developers can open at once.
 
-## Getting started
+The console is strictly **view-only**. It never commands a vehicle.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Status
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Backend walking skeleton. `GlobalPoseReportType` flows end to end — DDS
+listener → decoder → state store → REST + SSE — with topic health, per-vehicle
+partitioning and a synthetic vehicle for testing. The frontend, the remaining
+topics, the objective/conditional specialization registry and RTI SQLite replay
+are not built yet.
 
-## Add your files
+## Quick start
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+```sh
+git clone --recurse-submodules https://gitlab.bongo-barley.ts.net/poseidon/c4/aegis.git
+cd aegis
 
+cmake --preset amd64-debug && cmake --build --preset amd64-debug
+ctest --preset amd64-debug
 ```
-cd existing_repo
-git remote add origin https://gitlab.bongo-barley.ts.net/poseidon/c4/aegis.git
-git branch -M main
-git push -uf origin main
+
+Run the console against a synthetic vehicle, no robot required:
+
+```sh
+export CYCLONEDDS_URI=file://$PWD/config/cyclonedds-loopback.xml
+./build/backend/aegisd --port 8420 --domain 0 &
+./build/backend/aegis-vehicle-sim --domain 0 --rate-hz 24 &
+
+curl -s localhost:8420/api/v1/vehicles
+curl -N localhost:8420/api/v1/vehicles/7f3a1c02-9b4e-4d21-a0f5-1122334455aa/stream
 ```
 
-## Integrate with your tools
+Before every commit:
 
-* [Set up project integrations](https://gitlab.bongo-barley.ts.net/poseidon/c4/aegis/-/settings/integrations)
+```sh
+git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/' | xargs clang-format -i
+```
 
-## Collaborate with your team
+Two things developers get wrong:
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- **Every preset shares `build/`** (a CLAUDE.md rule), so switching presets
+  means `rm -rf build` first.
+- **`CYCLONEDDS_URI` is unset by default in the dev container**, which means
+  DDS multicasts on every interface. Always point it at
+  `config/cyclonedds-loopback.xml` locally or you will discover — and be
+  discovered by — everything else on the LAN or tailnet.
 
-## Test and Deploy
+## Testing
 
-Use the built-in continuous integration in GitLab.
+```sh
+ctest --preset amd64-debug              # everything
+ctest --preset amd64-debug -L unit      # inner loop: no DDS, no sockets
+ctest --preset amd64-debug -L dds       # loopback CycloneDDS integration
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+# DDS timing bugs are intermittent; a single green run proves little.
+ctest --preset amd64-debug -L dds --repeat until-fail:20
+```
 
-***
+| Target | Label | Needs |
+| --- | --- | --- |
+| `aegis-model-test` | `unit` | nothing |
+| `aegis-umaa-test` | `unit;umaa` | UMAA types only, no DDS |
+| `aegis-dds-test` | `dds;integration` | loopback CycloneDDS |
 
-# Editing this README
+## Deployment
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```sh
+# Console plus a synthetic vehicle, for testing the deployment itself
+docker compose -f deploy/docker-compose.yml --profile sim up --build
 
-## Suggestions for a good README
+# Console only, against a real bus
+AEGIS_DOMAIN_ID=0 docker compose -f deploy/docker-compose.yml up --build
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Then open `http://<host>:8420/api/v1/vehicles`.
 
-## Name
-Choose a self-explaining name for your project.
+**Networking is the thing to get right.** DDS discovery does not work through
+Docker's default bridge — SPDP relies on multicast, which the bridge does not
+forward. The compose file uses `network_mode: host`, which is the supported
+configuration; the alternative is explicit unicast `<Peers>` in
+`config/cyclonedds-container.xml` with `AllowMulticast` off. Bridge networking
+with multicast is not a supported combination.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Docker is **not** available inside the dev container, so `ci/Dockerfile` is
+built only in CI. `scripts/stage-runtime.sh` reproduces the runtime prefix
+locally and runs the binary under a scrubbed environment, which catches most
+missing-shared-object problems without Docker.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Layout
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+| Path | Contents |
+| --- | --- |
+| `backend/include/aegis/<group>/` | Public headers; groups `core, state, health, dds, umaa, api, http` |
+| `backend/src/<group>/` | Implementations, mirroring the header tree |
+| `backend/apps/aegisd/` | The daemon |
+| `backend/tools/clients/` | `aegis-vehicle-sim`, the synthetic vehicle |
+| `backend/test/`, `backend/test-utils/` | GTest suites and shared mocks |
+| `third-party/` | Vendored, hash-pinned; never formatted or linted |
+| `config/` | Topic table, QoS profiles, CycloneDDS and log4cxx configs |
+| `ci/`, `deploy/`, `scripts/` | Image build, compose, developer scripts |
+| `umaa-cpp/` | Submodule: UMAA helpers, consumed via `add_subdirectory` |
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Architecture notes
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+**Aegis writes its own CycloneDDS readers rather than using umaa-cpp's.** A
+monitor has to answer which topics are live, how many writers each has and when
+one goes away — all listener and discovery facts that the poll-based
+`ReaderBase` model cannot express. `aegis::dds::ListeningReader` wires a real
+`DataReaderListener` and keeps `matchedWriterCount` and `aliveWriterCount`
+separate, because a hung-but-discovered writer and a QoS mismatch are different
+faults that must look different in the UI.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+**`on_data_available` never calls `take()`.** Cyclone invokes it synchronously
+on the triggering thread while holding the reader's object lock — including a
+local writer's own thread, since same-process delivery is inline. Taking there
+deadlocks. The callbacks only record status and signal; the dispatch thread
+takes and decodes.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+**`aegis-model` links no DDS and no UMAA**, enforced by the linker rather than
+by convention, so most logic is testable in milliseconds with no bus.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+See `CLAUDE.md` for the binding coding standards.

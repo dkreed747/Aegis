@@ -1,0 +1,7 @@
+---
+# Vendored third-party sources are not linted. clang-tidy and clangd both
+# resolve the nearest config to the file being checked.
+Checks: '-*'
+HeaderFilterRegex: '$^'
+WarningsAsErrors: ''
+...

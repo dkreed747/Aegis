@@ -1,0 +1,54 @@
+# Absolute --gtest_output path: umaa-cpp uses a relative one, which lands in
+# whichever binary dir the add_test was declared in. One deterministic glob for
+# CI is worth the explicitness.
+function(aegis_add_test name)
+  cmake_parse_arguments(ARG "" "" "SOURCES;DEPS;LABELS" ${ARGN})
+  add_executable(${name} ${ARG_SOURCES})
+  target_link_libraries(${name} PRIVATE
+    ${ARG_DEPS} aegis::test-utils GTest::gmock_main)
+  add_test(NAME ${name}
+    COMMAND ${name} --gtest_output=xml:${CMAKE_BINARY_DIR}/test-reports/${name}.xml)
+  set_tests_properties(${name} PROPERTIES LABELS "${ARG_LABELS}" TIMEOUT 180)
+endfunction()
+
+if(AEGIS_BUILD_TESTS)
+  aegis_add_test(aegis-model-test
+    LABELS "unit"
+    DEPS aegis::model
+    SOURCES
+      core/Guid_test.cpp
+      core/GuidHash_test.cpp
+      core/JsonWriter_test.cpp
+      core/SampleQueue_test.cpp
+      health/FreshnessPolicy_test.cpp
+      health/TopicHealthRecorder_test.cpp
+      state/StateStore_test.cpp
+      api/SnapshotSerializer_test.cpp)
+
+  # UMAA translation tests: they construct UMAA samples in memory and assert on
+  # a MockStateSink. No participant, no discovery, no network -- so the bulk of
+  # UMAA field-mapping coverage runs in milliseconds and cannot flake.
+  aegis_add_test(aegis-umaa-test
+    LABELS "unit;umaa"
+    DEPS aegis::ingest
+    SOURCES
+      umaa/GlobalPoseDecoder_test.cpp)
+endif()
+
+if(AEGIS_BUILD_DDS_TESTS)
+  aegis_add_test(aegis-dds-test
+    LABELS "dds;integration"
+    DEPS aegis::ingest
+    SOURCES
+      dds/ListeningReader_dds_test.cpp)
+
+  # RESOURCE_LOCK, not RUN_SERIAL: DDS tests serialise against each other while
+  # unit tests still run in parallel with them under ctest -j.
+  #
+  # CYCLONEDDS_URI matters more than usual here -- it is unset by default in the
+  # dev container, which means multicast on every interface, so an unguarded run
+  # would discover (and be discovered by) anything else on the LAN or tailnet.
+  set_tests_properties(aegis-dds-test PROPERTIES
+    RESOURCE_LOCK dds
+    ENVIRONMENT "CYCLONEDDS_URI=file://${CMAKE_SOURCE_DIR}/config/cyclonedds-loopback.xml")
+endif()

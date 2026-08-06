@@ -1,0 +1,46 @@
+# clang-tidy configuration for umaa-cyclone-cpp and downstream projects.
+#
+# Philosophy: a solid modern-C++ baseline that flags real bugs and suggests
+# modernization/performance improvements where they help readability or speed,
+# while staying quiet on stylistic noise. Findings are ADVISORY
+# (WarningsAsErrors is empty) -- suppress anything not relevant to your team
+# here, or inline with `// NOLINT(check-name)`.
+---
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  google-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -readability-function-cognitive-complexity,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-avoid-c-arrays,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-non-private-member-variables-in-classes,
+  -misc-non-private-member-variables-in-classes,
+  -bugprone-easily-swappable-parameters,
+  -google-readability-todo
+
+# Advisory only -- nothing is promoted to a hard error by default.
+WarningsAsErrors: ''
+
+# Lint our own code; skip generated IDL output, build trees, and third-party
+# installs. (ExcludeHeaderFilterRegex requires clang-tidy >= 19, which ships in
+# UBI 10 AppStream.)
+HeaderFilterRegex: '.*'
+ExcludeHeaderFilterRegex: '(/build/|/build-|/_deps/|/umaa/UMAA/|/umaa-cpp/|/third-party/|cyclonedds|/usr/local/|/opt/)'
+
+# Apply fixes using the project .clang-format.
+FormatStyle: file
+...

@@ -1,0 +1,6 @@
+---
+# Vendored third-party sources are never reformatted. clang-format resolves the
+# nearest config to the file, so this neutralises format-on-save in editors too.
+DisableFormat: true
+SortIncludes: Never
+...

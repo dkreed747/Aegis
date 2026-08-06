@@ -1,0 +1,64 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+
+  "configurePresets": [
+    {
+      "name": "arch-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "installDir": "${sourceDir}/install",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "BUILD_SHARED_LIBS": "ON",
+        "AEGIS_BUILD_TESTS": "ON",
+        "AEGIS_BUILD_DDS_TESTS": "ON",
+        "AEGIS_BUILD_TOOLS": "ON",
+        "AEGIS_INSTALL": "ON",
+        "AEGIS_UMAA_CPP_PROVIDER": "submodule"
+      }
+    },
+    {
+      "name": "amd64-debug",
+      "displayName": "amd64 Debug (unit + contract + loopback DDS tests)",
+      "inherits": "arch-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "amd64-release",
+      "displayName": "amd64 Release (unit + contract + loopback DDS tests)",
+      "inherits": "arch-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    }
+  ],
+
+  "buildPresets": [
+    { "name": "amd64-debug", "configurePreset": "amd64-debug" },
+    { "name": "amd64-release", "configurePreset": "amd64-release" }
+  ],
+
+  "testPresets": [
+    {
+      "name": "amd64-debug",
+      "configurePreset": "amd64-debug",
+      "output": {
+        "outputOnFailure": true,
+        "outputJUnitFile": "${sourceDir}/build/test-reports/ctest-junit.xml"
+      },
+      "execution": { "noTestsAction": "error", "timeout": 180, "jobs": 8 }
+    },
+    {
+      "name": "amd64-release",
+      "configurePreset": "amd64-release",
+      "output": {
+        "outputOnFailure": true,
+        "outputJUnitFile": "${sourceDir}/build/test-reports/ctest-junit.xml"
+      },
+      "execution": { "noTestsAction": "error", "timeout": 180, "jobs": 8 }
+    }
+  ]
+}

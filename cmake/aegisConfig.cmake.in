@@ -1,0 +1,14 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+find_dependency(Threads)
+find_dependency(umaa-cpp)
+find_dependency(CycloneDDS-CXX)
+find_dependency(CycloneDDS)
+find_dependency(umaa_cyclone_cpp)
+find_dependency(yaml-cpp)
+
+include("${CMAKE_CURRENT_LIST_DIR}/aegisTargets.cmake")
+
+check_required_components(aegis)

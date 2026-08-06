@@ -1,0 +1,230 @@
+# =============================================================================
+# Aegis CI:  lint -> test -> package -> image -> verify -> publish
+#
+# Two prerequisites that will fail the FIRST pipeline if not handled:
+#
+#   1. Cross-project job-token allowlist. Pulling ${DEV_IMAGE} needs Aegis on
+#      the umaa-cyclone-cpp project's allowlist, and cloning the umaa-cpp
+#      submodule needs Aegis on umaa-cpp's. umaa-cpp's own CI carries the same
+#      warning.
+#   2. Relative submodule URLs in .gitmodules, so the job token authenticates
+#      the submodule fetch without extra credentials.
+# =============================================================================
+
+stages: [lint, test, package, image, verify, publish]
+
+variables:
+  DEV_IMAGE: "${CI_REGISTRY}/poseidon/utility/development-containers/umaa-cyclone-cpp"
+  BASE_IMAGE_TAG: "latest"
+  GIT_SUBMODULE_STRATEGY: recursive
+  GIT_SUBMODULE_FORCE_HTTPS: "true"
+  PACKAGE_NAME: "aegis"
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH'
+
+.dev_image:
+  image: "${DEV_IMAGE}:${BASE_IMAGE_TAG}"
+
+# ------------------------------------------------------------------- lint ---
+lint:format:
+  extends: .dev_image
+  stage: lint
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/'
+        | xargs clang-format --style=file --dry-run --Werror
+
+lint:xml:
+  extends: .dev_image
+  stage: lint
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    # A malformed QoS or CycloneDDS config does NOT fail loudly at runtime:
+    # the library falls back to built-in defaults and the monitor silently runs
+    # with the wrong settings. An XML comment containing "--" is illegal and is
+    # exactly how that happened once already. Parse them in CI instead.
+    - |
+      python3 - <<'EOF'
+      import glob, sys
+      import xml.etree.ElementTree as ET
+      failed = False
+      for path in sorted(glob.glob('config/*.xml')):
+          try:
+              ET.parse(path)
+              print(f'ok        {path}')
+          except Exception as exc:
+              print(f'MALFORMED {path}: {exc}')
+              failed = True
+      sys.exit(1 if failed else 0)
+      EOF
+
+lint:tidy:
+  extends: .dev_image
+  stage: lint
+  allow_failure: true   # advisory, matching the shared .clang-tidy philosophy
+  script:
+    - cmake --preset amd64-debug -DAEGIS_BUILD_TESTS=OFF -DAEGIS_BUILD_DDS_TESTS=OFF
+    - git ls-files 'backend/src/*.cpp' 'backend/apps/*.cpp' 'backend/tools/*.cpp'
+        | xargs -r clang-tidy -p build --quiet
+
+# ------------------------------------------------------------------- test ---
+# Both build types. umaa-cpp's own CLAUDE.md records symbols vanishing at -O3,
+# so a debug-only matrix would not have caught it.
+test:backend:
+  extends: .dev_image
+  stage: test
+  parallel:
+    matrix:
+      - PRESET: [amd64-debug, amd64-release]
+  script:
+    - cmake --preset ${PRESET}
+    - cmake --build --preset ${PRESET}
+    - ctest --preset ${PRESET}
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit:
+        - build/test-reports/*.xml
+
+test:flake:
+  extends: .dev_image
+  stage: test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  script:
+    # DDS timing bugs are intermittent by nature; a single green run proves
+    # little. This is what caught the listener deadlock and the drain livelock.
+    - cmake --preset amd64-debug
+    - cmake --build --preset amd64-debug
+    - ctest --preset amd64-debug -L dds --repeat until-fail:30
+
+test:coverage:
+  extends: .dev_image
+  stage: test
+  allow_failure: true
+  script:
+    - cmake --preset amd64-debug -DAEGIS_COVERAGE=ON
+    - cmake --build --preset amd64-debug
+    - ctest --preset amd64-debug
+    - ./scripts/coverage.sh build coverage
+  coverage: '/^TOTAL coverage: (\d+\.\d+)%$/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura.xml
+
+# ---------------------------------------------------------------- package ---
+package:install:
+  extends: .dev_image
+  stage: package
+  needs:
+    - job: "test:backend"
+      parallel:
+        matrix:
+          - PRESET: amd64-release
+  script:
+    - ./scripts/stage-runtime.sh amd64-release
+    - mkdir -p dist
+    - tar -czf "dist/aegis.tar.gz" -C stage/opt/aegis .
+  artifacts:
+    name: "aegis-${CI_COMMIT_SHORT_SHA}"
+    paths: [dist/aegis.tar.gz, stage/]
+    expire_in: 1 week
+
+# ------------------------------------------------------------------ image ---
+image:build:
+  stage: image
+  needs: ["test:backend"]
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  script: |
+    set -e
+    mkdir -p /kaniko/.docker
+    AUTH="$(printf "%s:%s" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')"
+    printf '{"auths":{"%s":{"auth":"%s"}}}' "${CI_REGISTRY}" "${AUTH}" > /kaniko/.docker/config.json
+    /kaniko/executor \
+      --context "${CI_PROJECT_DIR}" \
+      --dockerfile "${CI_PROJECT_DIR}/ci/Dockerfile" \
+      --build-arg "BASE_IMAGE=${DEV_IMAGE}:${BASE_IMAGE_TAG}" \
+      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
+      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_REF_SLUG}" \
+      ${EXTRA_DESTINATIONS} \
+      --cache=true --cache-repo "${CI_REGISTRY_IMAGE}/cache"
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      variables:
+        EXTRA_DESTINATIONS: "--destination ${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG} --destination ${CI_REGISTRY_IMAGE}:latest"
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables:
+        EXTRA_DESTINATIONS: "--destination ${CI_REGISTRY_IMAGE}:latest"
+    - if: '$CI_COMMIT_BRANCH'
+
+# ----------------------------------------------------------------- verify ---
+# The image is the first thing that cannot be validated in the dev container
+# (no Docker there), so these two jobs are the authoritative signal and must
+# run on every branch, not just the default one.
+verify:runtime:
+  stage: verify
+  needs: ["image:build"]
+  image:
+    name: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+    entrypoint: [""]
+  script:
+    - /opt/aegis/bin/aegisd --version
+    # No unresolved shared objects: proves collect-runtime-libs.sh caught the
+    # whole closure, including gcc-toolset-15's libstdc++.
+    - "! ldd /opt/aegis/bin/aegisd | grep 'not found'"
+    - "! ldd /opt/aegis/bin/aegis-vehicle-sim | grep 'not found'"
+    - test -f /etc/aegis/aegis.yml
+    - test -f /etc/aegis/cyclonedds-container.xml
+
+verify:e2e:
+  stage: verify
+  needs: ["image:build"]
+  image:
+    name: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+    entrypoint: [""]
+  variables:
+    CYCLONEDDS_URI: "file:///etc/aegis/cyclonedds-loopback.xml"
+  script:
+    - /opt/aegis/bin/e2e-smoke.sh
+
+verify:package:
+  extends: .dev_image
+  stage: verify
+  needs: ["package:install"]
+  script:
+    # Consume the INSTALLED package from a clean prefix with no third-party/
+    # tree present. This is what catches a vendored header leaking into a
+    # public one, or an incomplete export set.
+    - PREFIX="${CI_PROJECT_DIR}/aegis-pkg"; mkdir -p "${PREFIX}"
+    - tar -xzf dist/aegis.tar.gz -C "${PREFIX}"
+    - export CMAKE_PREFIX_PATH="${PREFIX}:${CMAKE_PREFIX_PATH}"
+    - cmake -S ci/smoke -B build-smoke -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build-smoke
+    - ./build-smoke/aegis-smoke
+
+# ---------------------------------------------------------------- publish ---
+publish:package:
+  extends: .dev_image
+  stage: publish
+  needs: ["package:install", "verify:runtime", "verify:e2e", "verify:package"]
+  script: |
+    set -e
+    VERSION="${CI_COMMIT_TAG:-${CI_COMMIT_SHORT_SHA}}"
+    curl --fail --silent --show-error --location \
+      --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+      --upload-file dist/aegis.tar.gz \
+      "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_NAME}/${VERSION}/aegis-${VERSION}.tar.gz"
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

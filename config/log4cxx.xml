@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  umaa-cpp's logger initialises statically and looks for log4cxx.xml in the
+  working directory; without one it prints a "could not read configuration"
+  banner for every logger it creates. Point LOG4CXX_CONFIGURATION at this file.
+
+  No <!DOCTYPE> declaration: log4cxx cannot resolve log4j.dtd here and fails
+  the whole parse with "not well-formed (invalid token)" if one is present.
+
+  Note on levels: umaa-cpp's UMAA_LOG_INFO / _WARN / _ERROR macros do not only
+  log. They also PUBLISH a UMAA::SO::LogReport::LogReportType onto the DDS
+  bus and lazily create a participant to do it. Aegis is a view-only monitor
+  and must never write to the bus it observes, so Aegis code does not call
+  them. This configuration only governs umaa-cpp's own internal logging.
+-->
+<log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+  <appender name="ConsoleAppender" class="org.apache.log4j.ConsoleAppender">
+    <param name="Target" value="System.err"/>
+    <layout class="org.apache.log4j.PatternLayout">
+      <param name="ConversionPattern" value="[%p] %d{HH:mm:ss.SSS} %m%n"/>
+    </layout>
+  </appender>
+
+  <root>
+    <!-- OPTIONS: trace, debug, info, warn, error, fatal -->
+    <priority value="warn" />
+    <appender-ref ref="ConsoleAppender"/>
+  </root>
+</log4j:configuration>

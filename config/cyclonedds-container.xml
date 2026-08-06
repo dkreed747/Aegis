@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CycloneDDS configuration for the Aegis container.
+
+  This file assumes HOST networking. DDS discovery does not work through
+  Docker's default bridge network: SPDP relies on multicast, and the bridge
+  neither forwards it nor gives the container an address the vehicle can reach
+  for the unicast reply. deploy/docker-compose.yml therefore uses
+  network_mode: host, which makes the EXPOSE line decorative but makes
+  discovery work.
+
+  If host networking is not acceptable in your orchestrator, switch
+  AllowMulticast to false and list the vehicle's addresses under Peers. That is
+  the supported alternative; bridge networking with multicast is not.
+
+  Interfaces are auto-determined rather than pinned, because the container has
+  no way to know the deployment's NIC name. Pin it if the host is multi-homed
+  and Cyclone picks the wrong one; Tracing verbosity "config" prints which
+  interface it selected.
+-->
+<CycloneDDS xmlns="https://cdds.io/config"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">
+  <Domain Id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface autodetermine="true" priority="default"/>
+      </Interfaces>
+      <AllowMulticast>default</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <!--
+        Uncomment and fill in for a routed or VPN link where multicast never
+        works. Set AllowMulticast to false alongside it.
+
+        <Peers>
+          <Peer address="10.0.0.11"/>
+        </Peers>
+      -->
+    </Discovery>
+    <Tracing>
+      <Verbosity>warning</Verbosity>
+      <OutputFile>stderr</OutputFile>
+    </Tracing>
+  </Domain>
+</CycloneDDS>

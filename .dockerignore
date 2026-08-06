@@ -1,0 +1,17 @@
+# Keep the Kaniko build context small and cache-stable. Anything not COPYed by
+# ci/Dockerfile is noise that would invalidate layers on every edit.
+build/
+build-*/
+install/
+stage/
+dist/
+.git/
+.cache/
+node_modules/
+frontend/dist/
+coverage/
+test-reports/
+docs/
+*.tar.gz
+*.zip
+*.db

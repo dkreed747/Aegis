@@ -1,0 +1,83 @@
+# Aegis deployment for testing.
+#
+#   docker compose -f deploy/docker-compose.yml up --build
+#   open http://<host>:8420/api/v1/vehicles
+#
+# Two profiles:
+#   (default)  aegis only -- point it at a real vehicle's DDS domain
+#   sim        aegis + a synthetic UMAA publisher, so the deployment can be
+#              exercised end to end with no robot present:
+#                docker compose -f deploy/docker-compose.yml --profile sim up
+#
+# NETWORK MODE IS THE THING TO GET RIGHT. DDS discovery does not work through
+# Docker's default bridge: SPDP relies on multicast, which the bridge does not
+# forward. host networking is the supported configuration; the alternative is
+# explicit unicast Peers in cyclonedds-container.xml with AllowMulticast off.
+# With network_mode: host the published port is decorative -- aegisd binds
+# 0.0.0.0:8420 directly on the host.
+
+services:
+  aegis:
+    build:
+      context: ..
+      dockerfile: ci/Dockerfile
+    image: ${AEGIS_IMAGE:-aegis:local}
+    container_name: aegis
+    network_mode: host
+    read_only: true
+    restart: unless-stopped
+    command:
+      - --bind
+      - ${AEGIS_BIND:-0.0.0.0}
+      - --port
+      - ${AEGIS_PORT:-8420}
+      - --domain
+      - ${AEGIS_DOMAIN_ID:-0}
+    environment:
+      # Override to point at a different DDS config without rebuilding.
+      CYCLONEDDS_URI: ${CYCLONEDDS_URI:-file:///etc/aegis/cyclonedds-container.xml}
+    volumes:
+      # Mount a single file to override config without rebuilding the image.
+      - ../config:/etc/aegis:ro
+    # read_only rootfs: give the DDS runtime somewhere to write.
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/aegis/bin/aegisd", "--healthcheck", "--port", "${AEGIS_PORT:-8420}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Synthetic vehicle: publishes GlobalPoseReportType on the same domain so the
+  # console has something to show with no robot on the bench.
+  #
+  # Deliberately the SAME image as aegis, with the entrypoint overridden --
+  # aegis-vehicle-sim is installed into /opt/aegis/bin alongside aegisd and
+  # shares its library closure, so a second image would be pure duplication.
+  vehicle-sim:
+    profiles: ["sim"]
+    image: ${AEGIS_IMAGE:-aegis:local}
+    container_name: aegis-vehicle-sim
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      aegis:
+        condition: service_started
+    entrypoint: ["/opt/aegis/bin/aegis-vehicle-sim"]
+    command: ["--domain", "${AEGIS_DOMAIN_ID:-0}", "--rate-hz", "24"]
+    environment:
+      CYCLONEDDS_URI: ${CYCLONEDDS_URI:-file:///etc/aegis/cyclonedds-container.xml}
+    volumes:
+      - ../config:/etc/aegis:ro
+    tmpfs:
+      - /tmp

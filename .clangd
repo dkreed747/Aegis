@@ -1,0 +1,36 @@
+# clangd configuration -- the preferred IntelliSense engine for this project
+# (Microsoft C/C++ IntelliSense is disabled in the dev container).
+#
+# clangd auto-applies the project .clang-tidy, so checks live there, not here.
+CompileFlags:
+  # compile_commands.json is emitted into ./build by the default dev preset.
+  CompilationDatabase: build
+  Add:
+    - -std=c++20
+  # Drop flags GCC accepts but clangd/clang does not understand.
+  Remove:
+    - -mno-*
+    - -fno-tree-*
+
+Diagnostics:
+  ClangTidy:
+    # Keep this in sync with .clang-tidy for editor parity on the noisiest ones.
+    Remove:
+      - modernize-use-trailing-return-type
+  UnusedIncludes: Strict
+  MissingIncludes: Strict
+
+Index:
+  Background: Build
+  StandardLibrary: true
+
+InlayHints:
+  Enabled: true
+  ParameterNames: true
+  DeducedTypes: true
+
+Completion:
+  AllScopes: true
+
+Hover:
+  ShowAKA: true
