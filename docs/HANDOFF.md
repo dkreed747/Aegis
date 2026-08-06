@@ -1,5 +1,35 @@
 # Handoff: completing Aegis 2.0
 
+> **STATUS 2026-08-06 — largely completed on branch `aegis-2.0-completion`.**
+> Sections 2–4 and 8 below describe the state BEFORE that work and are kept
+> as history. What changed since:
+>
+> - **Backend is feature-complete for the 2.0 scope**: every configured topic
+>   decodes; `config/aegis.yml` drives the daemon; channel rings feed
+>   `/channels/history`; DCPSPublication discovery makes
+>   `WRITER_PRESENT_NOT_MATCHED` real; the **specialization registry** (§4)
+>   exists exactly as specified — WaterZone, RouteObjective and
+>   CircleObjective handlers registered, unknown topics surfaced as
+>   `decoded:false`, and the acceptance test executed: the third
+>   specialization landed as one handler pair + one registerHandler line +
+>   one CMake line, with ZERO frontend changes.
+> - **The frontend exists**: React 19 + Vite + MapLibre 6 + uPlot + three
+>   0.185 under `frontend/`, serving from `aegisd` in the image (SPA
+>   fallback + precompressed assets). ~200 unit tests plus a Playwright
+>   suite riding recorded wire fixtures.
+> - **Decisions taken** (user, 2026-08-06): clang-format 120 cols; replay
+>   DESCOPED this phase (REPLAY shows an explicit no-recordings state over
+>   the swappable DataSource seam — §7 Q3's sample recording is still wanted
+>   for the future implementation); Surge/Sway/Heave = derived body-frame
+>   with a 100 ms pairing guard; "Heading °T" = attitude.yaw only.
+> - §6's hard-won knowledge remains true and load-bearing; one addition: on
+>   Cyclone 11, writer-side key-only serdata creation (dispose) for a type
+>   corrupts later full-sample writes of that type in-process — see
+>   `SpecializationSpine_dds_test.cpp` and the session memory.
+> - Still open from §7: sample RTI recording (replay), real GeoTIFFs, 3D
+>   reference screenshots (visual sign-off pending), vehicle display-name
+>   aliases, real-capture verification of the source.parentID association.
+
 You are picking up Aegis 2.0 mid-build. The backend walking skeleton is done,
 verified and shipping through CI. **The frontend does not exist at all**, and
 most of the backend's topic coverage is still missing.

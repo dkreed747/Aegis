@@ -15,9 +15,8 @@ const std::string& CircleObjectiveHandler::specializationTopic() const {
 }
 
 void CircleObjectiveHandler::createReaders(const SpecializationContext& context) {
-  health_ = std::make_shared<health::TopicHealthRecorder>("CircleObjective", specializationTopic(),
-                                                          "CircleObjectiveType", context.staleAfterS,
-                                                          context.staleAfterS * 2.0);
+  health_ = std::make_shared<health::TopicHealthRecorder>(
+      "CircleObjective", specializationTopic(), "CircleObjectiveType", context.staleAfterS, context.staleAfterS * 2.0);
   context.healthRegistry->add(health_);
   SpecializationIndex* index = context.index;
   reader_ = std::make_unique<dds::ListeningReader<::UMAA::MM::BaseType::CircleObjectiveType>>(
