@@ -221,9 +221,9 @@ export interface HistoryChannel {
   id: string;
   seq: number;
   t: number[];
-  min?: number[];
-  max?: number[];
-  v?: number[];
+  min?: (number | null)[];
+  max?: (number | null)[];
+  val?: (number | null)[];
 }
 
 export interface HistoryDoc {
@@ -247,6 +247,27 @@ export interface ParsedHello {
   mode: string;
   poseIndex: Record<string, number>;
   channelOrder: string[];
+}
+
+// Minmax buckets collapse to (min+max)/2: a lane plots one value per point, and the
+// midpoint biases neither envelope edge.
+export function historyChannelValues(channel: HistoryChannel): (number | null)[] {
+  if (channel.val !== undefined) {
+    return channel.val;
+  }
+  const min = channel.min;
+  const max = channel.max;
+  if (min === undefined || max === undefined) {
+    return min ?? max ?? [];
+  }
+  const out: (number | null)[] = new Array<number | null>(channel.t.length);
+  for (let i = 0; i < channel.t.length; i += 1) {
+    const lo = min[i];
+    const hi = max[i];
+    out[i] =
+      lo == null || hi == null || Number.isNaN(lo) || Number.isNaN(hi) ? null : (lo + hi) / 2;
+  }
+  return out;
 }
 
 export function parseHello(raw: HelloRaw): ParsedHello {

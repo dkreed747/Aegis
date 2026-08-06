@@ -26,6 +26,8 @@ export interface UiSlice {
   toggleRail: () => void;
   drawerOpen: boolean;
   toggleDrawer: () => void;
+  chan: Record<string, boolean>;
+  toggleChan: (id: string) => void;
   modOpen: Record<string, boolean>;
   toggleModule: (key: string, defaultOpen: boolean) => void;
   selectedZone: string | null;
@@ -57,6 +59,9 @@ export const createUiSlice: StateCreator<
   toggleRail: () => set((state) => ({ railOpen: !state.railOpen })),
   drawerOpen: false,
   toggleDrawer: () => set((state) => ({ drawerOpen: !state.drawerOpen })),
+  chan: { roll: true, pitch: true, depth: true },
+  toggleChan: (id) =>
+    set((state) => ({ chan: { ...state.chan, [id]: !(state.chan[id] ?? false) } })),
   modOpen: {},
   toggleModule: (key, defaultOpen) =>
     set((state) => ({

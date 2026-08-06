@@ -10,7 +10,7 @@ import { reduceConnection } from '@/transport/ConnectionMachine';
 import type { ConnEffect, ConnEventType, ConnState } from '@/transport/ConnectionMachine';
 import type { DataSource } from '@/transport/DataSource';
 import { SseDataSource } from '@/transport/SseDataSource';
-import { parseHello } from '@/transport/wire';
+import { historyChannelValues, parseHello } from '@/transport/wire';
 import type { HelloRaw, ParsedHello } from '@/transport/wire';
 
 const VEHICLE_POLL_MS = 5000;
@@ -184,14 +184,18 @@ export class TransportController {
       // Snapshot refetch retries on the next hello; the live stream keeps flowing regardless.
     }
     try {
-      const history = await this.source.fetchHistory(vehicleId, {});
+      const ids = this.hello?.channelOrder ?? [];
+      const history =
+        ids.length === 0
+          ? null
+          : await this.source.fetchHistory(vehicleId, { ids, points: 600, agg: 'minmax' });
       if (history !== null) {
         for (const channel of history.channels) {
-          this.bus.seedChannel(channel.id, channel.t, channel.v ?? channel.max ?? []);
+          this.bus.seedChannel(channel.id, channel.t, historyChannelValues(channel));
         }
       }
     } catch {
-      // History endpoint lands with backend M3; failures here are expected until then.
+      // A 404 surfaces as null (ignored); other failures retry on the next hello resync.
     }
   }
 

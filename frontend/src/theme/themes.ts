@@ -86,3 +86,9 @@ export const CHANNEL_COLORS: Record<ChannelId, string> = {
   sway: '#3aa8b8',
   heave: '#86dae6',
 };
+
+export const FALLBACK_CHANNEL_COLOR = '#9aa0a8';
+
+export function channelColor(id: string): string {
+  return (CHANNEL_COLORS as Record<string, string>)[id] ?? FALLBACK_CHANNEL_COLOR;
+}

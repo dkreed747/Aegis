@@ -42,6 +42,10 @@ export default defineConfig({
         find: /^maplibre-gl$/,
         replacement: fileURLToPath(new URL('./tests/setup/maplibre-gl-mock.ts', import.meta.url)),
       },
+      {
+        find: /^uplot$/,
+        replacement: fileURLToPath(new URL('./tests/setup/uplot-mock.ts', import.meta.url)),
+      },
     ],
   },
 });

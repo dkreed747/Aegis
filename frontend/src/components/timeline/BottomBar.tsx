@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { ChannelsDrawer } from '@/components/channels/ChannelsDrawer';
 import { CaretDown, CaretUp, ChartLine } from '@/components/common/Icon';
 import styles from '@/components/timeline/BottomBar.module.css';
 import { LiveChip } from '@/components/timeline/LiveChip';
@@ -50,6 +51,7 @@ export function BottomBar() {
           {drawerOpen ? <CaretDown size={10} /> : <CaretUp size={10} />}
         </button>
       </div>
+      {drawerOpen && <ChannelsDrawer />}
     </div>
   );
 }

@@ -1,0 +1,21 @@
+.lane {
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--faint);
+  margin-bottom: 2px;
+}
+
+.value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  height: 48px;
+  overflow: hidden;
+}

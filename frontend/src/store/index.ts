@@ -25,6 +25,7 @@ export const useStore = create<StoreState>()(
         mode: state.mode,
         railOpen: state.railOpen,
         drawerOpen: state.drawerOpen,
+        chan: state.chan,
         modOpen: state.modOpen,
       }),
     },
