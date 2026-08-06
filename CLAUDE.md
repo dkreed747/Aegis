@@ -35,8 +35,9 @@ Rules below are binding. **MUST**/**NEVER** are absolute. **PREFER** means: do t
 - Extensions MUST be `.hpp` and `.cpp`.
 - One class per file; filename MUST match the class name. Extra types are allowed only when tightly coupled to it (RAII handles, internal config structs).
 - Pure virtual interfaces live in `I<InterfaceName>.hpp`.
-- Headers live under `include/autopilot/<group>/` (groups: core, config, guidance, safety, modes, umaa, vehicle); sources mirror the layout under `src/<group>/`. Include style: `#include "autopilot/<group>/Name.hpp"`. Tools use `tools/clients/`, `tools/monitors/` and `tools/analysis/` with `#include "clients/Name.hpp"`.
-- Include guards: `AUTOPILOT_<GROUP>_<NAME>_HPP_` (tools: `AUTOPILOT_TOOLS_<SUB>_<NAME>_HPP_`).
+- Headers live under `backend/include/aegis/<group>/` (groups: core, config, state, health, dds, umaa, api, http); sources mirror the layout under `backend/src/<group>/`. Include style: `#include "aegis/<group>/Name.hpp"`. Tools use `backend/tools/clients/` with `#include "clients/Name.hpp"`.
+- Include guards: `AEGIS_<GROUP>_<NAME>_HPP_` (tools: `AEGIS_TOOLS_<SUB>_<NAME>_HPP_`).
+- The library layering is enforced by the linker, not by convention: `aegis-model` links no DDS and no UMAA, `aegis-config` confines yaml-cpp to one `.cpp`, `aegis-ingest` owns everything touching `dds.hpp` or a UMAA header, and `aegis-http` is the only place cpp-httplib appears. Do not add a dependency that crosses those lines.
 - Do NOT add copyright headers; the standard header text is pending and will be applied in a dedicated pass.
 
 ## Comments

@@ -71,7 +71,7 @@ static aegis::config::AegisConfig loadConfigLeniently(const std::string& configF
 
 int main(int argc, char** argv) {
   if (hasFlag(argc, argv, "--version")) {
-    std::cout << "aegisd 0.1.0" << std::endl;
+    std::cout << "aegisd " << AEGIS_VERSION << std::endl;
     return 0;
   }
   const std::string configFlag = argValue(argc, argv, "--config", "");

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(aegis VERSION 0.1.0
+project(aegis VERSION 2.0.0
         DESCRIPTION "Aegis robot mission monitoring console"
         HOMEPAGE_URL "https://gitlab.bongo-barley.ts.net/poseidon/c4/aegis"
         LANGUAGES CXX)

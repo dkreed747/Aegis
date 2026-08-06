@@ -32,7 +32,10 @@ test('exercising the full UI attempts zero non-localhost requests', async ({ pag
   for (const title of ['WATER ZONES', 'PAYLOADS']) {
     await openModuleCard(page, title);
   }
-  await expect(page.getByText('No zones reported')).toBeVisible();
+  // The recorded wire carries both zones, so this asserts the mission-feature
+  // render path runs with zero network -- stronger than an empty state would be.
+  await expect(page.getByText('OpArea Alpha')).toBeVisible();
+  await expect(page.getByText('No-Go Bravo')).toBeVisible();
 
   await page.getByRole('button', { name: 'Channels' }).click();
   await expect(page.getByRole('button', { name: 'Speed over ground' })).toBeVisible();

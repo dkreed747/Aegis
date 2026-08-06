@@ -94,6 +94,8 @@ aegis_add_library(http
     cpp-httplib)
 
 add_executable(aegisd apps/aegisd/main.cpp)
+# --version reports the project version, so the two cannot drift.
+target_compile_definitions(aegisd PRIVATE AEGIS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(aegisd PRIVATE aegis::config aegis::ingest aegis::http)
 
 if(AEGIS_BUILD_TOOLS)

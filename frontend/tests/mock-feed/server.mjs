@@ -127,7 +127,7 @@ const server = createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path = url.pathname;
   if (path === '/healthz') {
-    sendJson(res, { ok: true });
+    sendJson(res, { status: 'ok' });
     return;
   }
   if (path === '/api/v1/config') {

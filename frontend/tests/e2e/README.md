@@ -38,27 +38,9 @@ cd frontend && AEGIS_LIVE=1 npx playwright test live-slice   # terminal 2
 server runs elsewhere. With `AEGIS_LIVE` set, Playwright starts no servers of
 its own.
 
-## Recommended GitLab CI job
+## In CI
 
-`.gitlab-ci.yml` is owned by the backend workstream; add this job there
-(mirrors the existing `frontend` job conventions):
-
-```yaml
-frontend-e2e:
-  stage: test
-  image: mcr.microsoft.com/playwright:v1.62.1-noble
-  needs: []
-  before_script:
-    - cd frontend
-    - npm ci
-  script:
-    - npm run test:e2e:ci
-  artifacts:
-    when: on_failure
-    paths:
-      - frontend/test-results/
-    expire_in: 1 week
-```
+The suite runs as `test:web-e2e` in `.gitlab-ci.yml`.
 
 Notes:
 
@@ -79,5 +61,9 @@ Notes:
 - `/snapshot` reports the server's current `seq`/`stateSeq` so the
   snapshot-then-state-event ordering contract holds across reconnects.
 - `/channels/history` timestamps are shifted so `toMs` = now.
-- The recording contains no mission features, so zone/objective UI shows its
-  empty states; the `@live` slice covers the populated path.
+- The recording was re-taken from the feature-complete wire, so it carries all
+  four mission features (the "OpArea Alpha" keep-in and "No-Go Bravo" keep-out
+  zones, the ordered "Survey Route Alpha" route, and the "Loiter Charlie"
+  circle) plus an EXECUTING objective and the SAS payload. Specs assert against
+  the populated path; empty states are covered by unit tests, which can
+  construct them directly.

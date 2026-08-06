@@ -20,11 +20,15 @@ adding one more is a handler pair plus one line — proven, not asserted),
 channel rings feed `/channels/history`, DCPSPublication discovery makes QoS
 mismatches visible, and `config/aegis.yml` actually drives the daemon.
 
-The React frontend under `frontend/` is live through the map, rail modules
-and mission data; remaining console milestones (channels drawer, 3D world
-view, overlays, timeline polish) are in flight. RTI SQLite replay is
-descoped for this phase — the REPLAY switch presents an explicit
-no-recordings state over a swappable data-source seam.
+The React console under `frontend/` is feature-complete for 2.0: offline map
+core with ENU graticule, ownship and breadcrumb; five rail modules; the
+13-lane channels drawer with a synchronized cursor and history backfill; the
+three.js world view on a single WebGL context; drag-drop GeoTIFF overlays
+decoded in a worker; and LIVE timeline semantics. It serves from `aegisd` in
+the image with SPA fallback and precompressed assets.
+
+RTI SQLite replay is descoped for this phase — the REPLAY switch presents an
+explicit no-recordings state over a swappable data-source seam (#4).
 
 ## Quick start
 
