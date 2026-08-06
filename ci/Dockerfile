@@ -62,6 +62,16 @@ COPY config/cyclonedds-container.xml config/cyclonedds-loopback.xml /etc/aegis/
 # The CI e2e smoke test runs inside this image and needs the loopback profile.
 COPY ci/scripts/e2e-smoke.sh /opt/aegis/bin/e2e-smoke.sh
 
+# Register the prefix with the dynamic loader.
+#
+# The binaries' own RUNPATH ($ORIGIN/../lib64) is NOT enough. DT_RUNPATH, unlike
+# the older DT_RPATH, is not inherited by transitive dependencies: when the
+# loader resolves liblog4cxx's own NEEDED entries (libaprutil-1, libldap,
+# liblber) it consults liblog4cxx's RUNPATH, which points at build-machine
+# paths that do not exist here. Those libraries ARE collected into
+# /opt/aegis/lib64; this is what makes them findable.
+RUN echo /opt/aegis/lib64 > /etc/ld.so.conf.d/aegis.conf && ldconfig
+
 # umaa-cpp's logger resolves "log4cxx.xml" relative to the WORKING DIRECTORY,
 # not via LOG4CXX_CONFIGURATION, so the working directory has to be the one
 # holding it or every logger prints a "could not read configuration" banner.

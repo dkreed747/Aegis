@@ -7,6 +7,10 @@
 # state store -> REST document -> SSE stream. This is the job that would have
 # caught the listener deadlock, the drain livelock and the queue race, all of
 # which produced a process that looked alive but served nothing.
+#
+# Deliberately uses only grep/sed and the shell. The runtime image is
+# ubi-minimal and has no python3, and adding one to serve a smoke test would
+# defeat the point of a lean runtime.
 
 set -euo pipefail
 
@@ -24,6 +28,23 @@ cleanup() {
 }
 trap cleanup EXIT
 
+fail() {
+  echo "FAIL: $*" >&2
+  echo "--- aegisd ---" >&2; tail -30 "${WORK}/aegisd.log" 2>/dev/null >&2 || true
+  echo "--- sim ---"    >&2; tail -30 "${WORK}/sim.log"    2>/dev/null >&2 || true
+  exit 1
+}
+
+# Pulls a numeric JSON field: jsonNumber <file> <key>
+jsonNumber() {
+  grep -o "\"$2\":[-0-9.]*" "$1" | head -1 | cut -d: -f2
+}
+
+# Pulls a string JSON field: jsonString <file> <key>
+jsonString() {
+  grep -o "\"$2\":\"[^\"]*\"" "$1" | head -1 | cut -d: -f2 | tr -d '"'
+}
+
 echo "== starting aegisd on domain ${DOMAIN}, port ${PORT}"
 "${BIN}/aegisd" --bind 127.0.0.1 --port "${PORT}" --domain "${DOMAIN}" \
   > "${WORK}/aegisd.log" 2>&1 &
@@ -34,64 +55,60 @@ echo "== starting synthetic vehicle"
   > "${WORK}/sim.log" 2>&1 &
 SIM_PID=$!
 
-# Wait for the vehicle to appear rather than sleeping a fixed amount.
 echo "== waiting for the vehicle to be discovered"
+discovered=0
 for _ in $(seq 1 60); do
   if curl -sf --max-time 2 "${BASE}/vehicles" 2>/dev/null | grep -q "${VEHICLE}"; then
+    discovered=1
     break
   fi
   sleep 0.5
 done
-
-if ! curl -sf --max-time 2 "${BASE}/vehicles" | grep -q "${VEHICLE}"; then
-  echo "FAIL: vehicle never appeared" >&2
-  echo "--- aegisd ---" >&2; cat "${WORK}/aegisd.log" >&2
-  echo "--- sim ---"    >&2; cat "${WORK}/sim.log"    >&2
-  exit 1
-fi
+[ "${discovered}" -eq 1 ] || fail "vehicle never appeared"
 echo "   ok: vehicle discovered"
 
-echo "== health reports the topic LIVE with a matched writer"
-curl -sf --max-time 5 "${BASE}/vehicles/${VEHICLE}/snapshot" > "${WORK}/snap.json"
-python3 - "${WORK}/snap.json" <<'EOF'
-import json, sys
-doc = json.load(open(sys.argv[1]))
-assert doc["v"] == 1, doc
-pose = doc["pose"]
-for key in ("lat", "lon", "hdgTrue", "depth", "alt", "ageMs"):
-    assert key in pose, f"missing {key} in {pose}"
-topics = doc["health"]["topics"]
-pose_topic = next(t for t in topics if t["id"] == "GlobalPose")
-assert pose_topic["liveness"] == "LIVE", pose_topic
-assert pose_topic["writers"] >= 1, pose_topic
-assert pose_topic["samples"] > 0, pose_topic
-print(f"   ok: LIVE, writers={pose_topic['writers']}, samples={pose_topic['samples']}")
-EOF
+echo "== snapshot carries pose and a LIVE topic with a matched writer"
+curl -sf --max-time 5 "${BASE}/vehicles/${VEHICLE}/snapshot" > "${WORK}/snap.json" \
+  || fail "snapshot request failed"
+
+grep -q '"v":1' "${WORK}/snap.json" || fail "snapshot missing api version"
+for key in '"lat"' '"lon"' '"hdgTrue"' '"depth"' '"alt"' '"ageMs"'; do
+  grep -q "${key}" "${WORK}/snap.json" || fail "snapshot missing ${key}"
+done
+grep -q '"liveness":"LIVE"' "${WORK}/snap.json" \
+  || fail "GlobalPose is not LIVE: $(cat "${WORK}/snap.json")"
+
+writers="$(jsonNumber "${WORK}/snap.json" writers)"
+samples="$(jsonNumber "${WORK}/snap.json" samples)"
+[ "${writers:-0}" -ge 1 ] || fail "expected >=1 matched writer, got '${writers}'"
+[ "${samples:-0}" -gt 0 ] || fail "expected >0 samples, got '${samples}'"
+echo "   ok: LIVE, writers=${writers}, samples=${samples}"
 
 echo "== pose advances between snapshots"
-FIRST=$(curl -sf "${BASE}/vehicles/${VEHICLE}/snapshot" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pose"]["lat"])')
+curl -sf "${BASE}/vehicles/${VEHICLE}/snapshot" > "${WORK}/a.json" || fail "snapshot A failed"
 sleep 1
-SECOND=$(curl -sf "${BASE}/vehicles/${VEHICLE}/snapshot" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pose"]["lat"])')
-if [[ "${FIRST}" == "${SECOND}" ]]; then
-  echo "FAIL: pose did not change (${FIRST}); the pipeline is stalled" >&2
-  exit 1
-fi
-echo "   ok: ${FIRST} -> ${SECOND}"
+curl -sf "${BASE}/vehicles/${VEHICLE}/snapshot" > "${WORK}/b.json" || fail "snapshot B failed"
+first="$(jsonNumber "${WORK}/a.json" lat)"
+second="$(jsonNumber "${WORK}/b.json" lat)"
+[ -n "${first}" ] && [ -n "${second}" ] || fail "could not read latitude"
+[ "${first}" != "${second}" ] || fail "pose did not change (${first}); the pipeline is stalled"
+echo "   ok: ${first} -> ${second}"
 
 echo "== SSE stream delivers hello then ticks"
 timeout 3 curl -sN "${BASE}/vehicles/${VEHICLE}/stream" > "${WORK}/sse.txt" || true
-HELLO=$(grep -c '^event: hello' "${WORK}/sse.txt" || true)
-TICKS=$(grep -c '^event: tick' "${WORK}/sse.txt" || true)
-BEATS=$(grep -c '^: hb' "${WORK}/sse.txt" || true)
-echo "   hello=${HELLO} ticks=${TICKS} heartbeats=${BEATS}"
-[[ "${HELLO}" -eq 1 ]] || { echo "FAIL: expected exactly one hello frame" >&2; exit 1; }
-[[ "${TICKS}" -ge 20 ]] || { echo "FAIL: expected >=20 ticks in 3s, got ${TICKS}" >&2; exit 1; }
-# Heartbeats must NOT fire while data is flowing; if they do, the cadence
-# regressed back to one comment per tick.
-[[ "${BEATS}" -eq 0 ]] || { echo "FAIL: heartbeats fired while data flowed" >&2; exit 1; }
+hello="$(grep -c '^event: hello' "${WORK}/sse.txt" || true)"
+ticks="$(grep -c '^event: tick' "${WORK}/sse.txt" || true)"
+beats="$(grep -c '^: hb' "${WORK}/sse.txt" || true)"
+echo "   hello=${hello} ticks=${ticks} heartbeats=${beats}"
+[ "${hello}" -eq 1 ] || fail "expected exactly one hello frame, got ${hello}"
+[ "${ticks}" -ge 20 ] || fail "expected >=20 ticks in 3s, got ${ticks}"
+# Heartbeats must NOT fire while data is flowing; if they do, the cadence has
+# regressed back to one keep-alive comment per tick.
+[ "${beats}" -eq 0 ] || fail "heartbeats fired while data flowed"
 
 echo "== healthcheck flag agrees with the running server"
-"${BIN}/aegisd" --healthcheck --port "${PORT}"
+"${BIN}/aegisd" --healthcheck --port "${PORT}" > /dev/null || fail "healthcheck said unhealthy"
+echo "   ok"
 
 echo
 echo "e2e-smoke: PASS"

@@ -89,10 +89,30 @@ configuration; the alternative is explicit unicast `<Peers>` in
 `config/cyclonedds-container.xml` with `AllowMulticast` off. Bridge networking
 with multicast is not a supported combination.
 
-Docker is **not** available inside the dev container, so `ci/Dockerfile` is
-built only in CI. `scripts/stage-runtime.sh` reproduces the runtime prefix
-locally and runs the binary under a scrubbed environment, which catches most
-missing-shared-object problems without Docker.
+### Verifying the image without a container runtime
+
+The dev container has **no `CAP_SYS_ADMIN` in its capability bounding set**, so
+no namespace can be created and therefore no container runtime works — docker,
+podman and buildah alike, with or without sudo. Building `ci/Dockerfile` is
+CI-only until the dev container is rebuilt with `--cap-add SYS_ADMIN` (plus
+`--device /dev/fuse` for a non-`vfs` storage driver).
+
+Two scripts cover most of the gap locally:
+
+```sh
+scripts/stage-runtime.sh              # install prefix + .so closure, run under env -i
+sudo scripts/verify-runtime-rootfs.sh # skopeo-pull the real ubi-minimal base,
+                                      # assemble the rootfs, chroot in, run aegisd
+```
+
+`verify-runtime-rootfs.sh` is the faithful one: `CAP_SYS_CHROOT` *is* available
+and skopeo needs no runtime, so it validates the same things CI's
+`verify:runtime` and `verify:e2e` jobs do — complete library closure against a
+genuinely minimal base, config present, and the whole DDS → REST → SSE path
+working. It caught two bugs the build could not: transitive dependencies of
+`liblog4cxx` being unresolvable (fixed with an `ld.so.conf.d` entry, since
+`DT_RUNPATH` is not inherited transitively), and the e2e script depending on a
+`python3` that ubi-minimal does not ship.
 
 ## Layout
 
