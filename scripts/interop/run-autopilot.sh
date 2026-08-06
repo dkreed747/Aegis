@@ -68,7 +68,7 @@ PLATFORM_ID="$(sed -n 's/^  platform_id: *"\([^"]*\)".*/\1/p' "${WORK}/autopilot
 ZERO_GUID="00000000-0000-0000-0000-000000000000"
 
 echo "interop: domain=${DOMAIN} aegisd=${PORT} console=${CONSOLE_PORT}"
-echo "interop: nav_source_id=${NAV_ID} platform_id=${PLATFORM_ID}"
+echo "interop: config nav_source_id=${NAV_ID} platform_id=${PLATFORM_ID}"
 
 section "starting autopilot + its mission console"
 # env 'domain-id=N': umaa-cpp's Logger reads that hyphenated variable, and
@@ -102,12 +102,23 @@ pass "aegisd is up"
 section "A. telemetry reaches Aegis"
 sleep 3
 VEHICLES="$(curl -sf "${BASE}/vehicles")"
-grep -q "${NAV_ID}" <<< "${VEHICLES}"; check "A1 nav vehicle ${NAV_ID:0:8} discovered" $?
+
+# Discover rather than assume. Which GUID identifies the vehicle depends on
+# whether the publisher stamps source.parentID: with it, the platform_id; without
+# it, the nav service's own id. An operator reads this list the same way.
+NAV_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' <<< "${VEHICLES}" | head -1)"
+echo "  discovered vehicle: ${NAV_ID}"
+
+[ -n "${NAV_ID}" ]; check "A1 a vehicle was discovered" $?
 
 VCOUNT="$(countOf "${VEHICLES}" '"id":')"
 [ "${VCOUNT}" -eq 1 ]; check "A2 exactly one vehicle before any zone (saw ${VCOUNT})" $?
 
 grep -q '"status":"ACTIVE"' <<< "${VEHICLES}"; check "A3 status is ACTIVE" $?
+
+# The nil GUID is UMAA's "unset", never a real vehicle.
+! grep -q "\"id\":\"${ZERO_GUID}\"" <<< "${VEHICLES}"
+check "A3b no all-zero phantom vehicle" $?
 
 SNAP="$(curl -sf "${BASE}/vehicles/${NAV_ID}/snapshot")"
 for key in lat lon hdgTrue course depth alt roll pitch ageMs; do
@@ -170,7 +181,7 @@ if [ "${PHASE}" = "zones" ] || [ "${PHASE}" = "all" ]; then
   echo "  vehicles after zones: ${VEHICLES2}"
   VCOUNT2="$(countOf "${VEHICLES2}" '"id":')"
 
-  if grep -q "${ZERO_GUID}" <<< "${VEHICLES2}"; then
+  if grep -q "\"id\":\"${ZERO_GUID}\"" <<< "${VEHICLES2}"; then
     echo "  >> DEFECT REPRODUCED: zones landed on the all-zero phantom vehicle."
     echo "  >> autopilot leaves source.parentID unset; Aegis reads it as the vehicle."
     PHANTOM_SNAP="$(curl -sf "${BASE}/vehicles/${ZERO_GUID}/snapshot")"
