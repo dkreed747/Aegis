@@ -18,7 +18,9 @@ aegis_add_library(model
     src/state/ChannelStore.cpp
     src/state/StateStore.cpp
     src/state/VehicleId.cpp
+    src/api/ChannelHistorySerializer.cpp
     src/api/SnapshotSerializer.cpp
+    src/api/StateDocSerializer.cpp
   PUBLIC_DEPS
     Threads::Threads)
 

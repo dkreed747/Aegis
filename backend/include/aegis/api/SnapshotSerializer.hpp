@@ -2,10 +2,24 @@
 #define AEGIS_API_SNAPSHOTSERIALIZER_HPP_
 
 #include <string>
+#include <vector>
 
 #include "aegis/state/MonitorSnapshot.hpp"
 
 namespace aegis::api {
+
+//! \brief One configured topic as /api/v1/config reports it. A plain struct
+//! rather than config::TopicSpec so aegis-model needs no aegis-config
+//! dependency (which would be circular).
+struct ApiTopicInfo {
+  std::string id;
+  std::string topic;
+  std::string type;
+  core::flt64_t staleAfterS = 2.0;
+  bool lateJoin = false;
+  bool configured = true;
+  bool supported = true;
+};
 
 //! \brief Wire-format version. Every document and every SSE data object
 //! carries it, so a mismatched client fails on the first frame rather than
@@ -33,7 +47,8 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
                            int32_t heartbeatMs);
 
 //! \brief GET /api/v1/config -- the extension points the UI is driven by.
-std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions);
+std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions,
+                            const std::vector<ApiTopicInfo>& topics);
 
 }  // namespace aegis::api
 

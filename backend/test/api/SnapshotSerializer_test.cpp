@@ -104,7 +104,7 @@ TEST(SnapshotSerializerTest, WritesTickPoseAsAPositionalArray) {
   // THEN: pose is an array, not an object. Positional saves about 120 bytes a
   // frame, which at 24 Hz is roughly 23 kbit/s per connected developer.
   EXPECT_NE(json.find("\"p\":[42.218514,-80.065171,64.24,66.1,0.74,17.31,"
-                      "-0.06,-5.56,64.24,1000]"),
+                      "-0.06,-5.56,1000]"),
             std::string::npos);
 }
 
@@ -223,7 +223,7 @@ TEST(SnapshotSerializerTest, DeclaresChannelOrderInHello) {
 
 TEST(SnapshotSerializerTest, PublishesAllThirteenChannelsInConfig) {
   // WHEN: the config document is serialized
-  const std::string json = aegis::api::serializeConfig(20, 10000, 32);
+  const std::string json = aegis::api::serializeConfig(20, 10000, 32, {});
 
   // THEN: every channel carries its index, units and precision, so the client
   // owns presentation while the server owns identity and order
@@ -243,5 +243,5 @@ TEST(SnapshotSerializerTest, StampsEveryDocumentWithTheApiVersion) {
   EXPECT_NE(aegis::api::serializeTick(snapshot, makeVehicle()).find("\"v\":1"), std::string::npos);
   EXPECT_NE(aegis::api::serializeHealth(snapshot).find("\"v\":1"), std::string::npos);
   EXPECT_NE(aegis::api::serializeVehicleList(snapshot).find("\"v\":1"), std::string::npos);
-  EXPECT_NE(aegis::api::serializeConfig(20, 10000, 32).find("\"v\":1"), std::string::npos);
+  EXPECT_NE(aegis::api::serializeConfig(20, 10000, 32, {}).find("\"v\":1"), std::string::npos);
 }

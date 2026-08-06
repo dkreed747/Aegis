@@ -5,7 +5,10 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "aegis/api/SnapshotSerializer.hpp"
+#include "aegis/state/ChannelStore.hpp"
 #include "aegis/state/MonitorSnapshot.hpp"
 
 namespace aegis::http {
@@ -20,6 +23,12 @@ struct HttpServerConfig {
   int32_t maxSessions = 32;
   //! Directory holding the built SPA. Empty disables static serving.
   std::string webRoot;
+  //! When non-empty, /api responses carry Access-Control-Allow-Origin for
+  //! this origin (the Vite dev server). Empty -- the default -- sends no CORS
+  //! headers at all.
+  std::string corsOrigin;
+  //! The configured topic table for /api/v1/config.
+  std::vector<api::ApiTopicInfo> topics;
 };
 
 //! \brief REST + Server-Sent Events over vendored cpp-httplib.
@@ -41,7 +50,8 @@ class HttpServer {
  public:
   using SnapshotProvider = std::function<std::shared_ptr<const state::MonitorSnapshot>()>;
 
-  HttpServer(HttpServerConfig config, SnapshotProvider snapshotProvider);
+  HttpServer(HttpServerConfig config, SnapshotProvider snapshotProvider,
+             std::shared_ptr<state::ChannelStore> channelStore = nullptr);
   ~HttpServer();
 
   HttpServer(const HttpServer&) = delete;

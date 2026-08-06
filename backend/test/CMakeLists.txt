@@ -26,7 +26,9 @@ if(AEGIS_BUILD_TESTS)
       state/ChannelSeries_test.cpp
       state/StateStore_test.cpp
       state/StateStoreKinematics_test.cpp
-      api/SnapshotSerializer_test.cpp)
+      api/ChannelHistorySerializer_test.cpp
+      api/SnapshotSerializer_test.cpp
+      api/StateDocSerializer_test.cpp)
 
   aegis_add_test(aegis-config-test
     LABELS "unit"

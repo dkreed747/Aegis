@@ -4,14 +4,67 @@
 
 #include <atomic>
 #include <chrono>
+#include <fstream>
+#include <sstream>
 #include <thread>
 #include <utility>
+#include <vector>
 
+#include "aegis/api/ChannelHistorySerializer.hpp"
 #include "aegis/api/SnapshotSerializer.hpp"
+#include "aegis/api/StateDocSerializer.hpp"
 #include "aegis/core/Guid.hpp"
+#include "aegis/core/WallClock.hpp"
 
 static const char* kJsonContentType = "application/json";
 static const char* kEventStreamContentType = "text/event-stream";
+static const uint32_t kHistoryDefaultPoints = 600U;
+static const uint32_t kHistoryMaxPoints = 2000U;
+static const int64_t kHistoryDefaultWindowMs = 60000LL;
+
+static std::vector<std::string> splitCommaList(const std::string& text) {
+  std::vector<std::string> out;
+  std::stringstream stream(text);
+  std::string item;
+  while (std::getline(stream, item, ',')) {
+    if (!item.empty()) {
+      out.push_back(item);
+    }
+  }
+  return out;
+}
+
+static const char* staticContentType(const std::string& path) {
+  const std::string::size_type dot = path.rfind('.');
+  const std::string extension = (dot == std::string::npos) ? "" : path.substr(dot);
+  if (extension == ".html") {
+    return "text/html";
+  }
+  if (extension == ".js") {
+    return "text/javascript";
+  }
+  if (extension == ".css") {
+    return "text/css";
+  }
+  if (extension == ".svg") {
+    return "image/svg+xml";
+  }
+  if ((extension == ".json") || (extension == ".map")) {
+    return "application/json";
+  }
+  return "application/octet-stream";
+}
+
+static bool readWholeFile(const std::string& path, std::string* out) {
+  std::ifstream stream(path, std::ios::binary);
+  if (!stream.is_open()) {
+    return false;
+  }
+  std::ostringstream buffer;
+  buffer << stream.rdbuf();
+  *out = buffer.str();
+  return true;
+}
 
 static std::string sseFrame(const char* event, uint64_t id, const std::string& data) {
   std::string frame;
@@ -44,11 +97,14 @@ class HttpServer::Impl {
     bool helloSent = false;
     uint64_t lastSentSeq = 0U;
     uint64_t lastHealthSeq = 0U;
+    uint64_t lastStateSeq = 0U;
     std::chrono::steady_clock::time_point lastHeartbeat{};
   };
 
-  Impl(HttpServerConfig config, SnapshotProvider snapshotProvider)
-      : config_(std::move(config)), snapshotProvider_(std::move(snapshotProvider)) {
+  Impl(HttpServerConfig config, SnapshotProvider snapshotProvider, std::shared_ptr<state::ChannelStore> channelStore)
+      : config_(std::move(config)),
+        snapshotProvider_(std::move(snapshotProvider)),
+        channelStore_(std::move(channelStore)) {
     // Ownership transfer into httplib's vendored raw-pointer API.
     const int32_t poolSize = config_.maxSessions + 8;
     server_.new_task_queue = [poolSize] {
@@ -81,8 +137,9 @@ class HttpServer::Impl {
  private:
   void registerRoutes() {
     server_.Get("/api/v1/config", [this](const httplib::Request&, httplib::Response& response) {
-      response.set_content(api::serializeConfig(config_.tickHz, config_.heartbeatMs, config_.maxSessions),
-                           kJsonContentType);
+      response.set_content(
+          api::serializeConfig(config_.tickHz, config_.heartbeatMs, config_.maxSessions, config_.topics),
+          kJsonContentType);
     });
 
     server_.Get("/api/v1/vehicles", [this](const httplib::Request&, httplib::Response& response) {
@@ -105,6 +162,11 @@ class HttpServer::Impl {
                   streamVehicle(request.matches[1].str(), response);
                 });
 
+    server_.Get(R"(/api/v1/vehicles/([^/]+)/channels/history)",
+                [this](const httplib::Request& request, httplib::Response& response) {
+                  serveChannelHistory(request, response);
+                });
+
     server_.Get("/api/v1/health", [this](const httplib::Request&, httplib::Response& response) {
       response.set_content(api::serializeHealth(*snapshotProvider_()), kJsonContentType);
     });
@@ -113,9 +175,144 @@ class HttpServer::Impl {
       response.set_content("{\"status\":\"ok\"}", kJsonContentType);
     });
 
+    if (!config_.corsOrigin.empty()) {
+      server_.Options(R"(/api/.*)", [this](const httplib::Request&, httplib::Response& response) {
+        response.set_header("Access-Control-Allow-Origin", config_.corsOrigin);
+        response.set_header("Access-Control-Allow-Methods", "GET, OPTIONS");
+        response.set_header("Access-Control-Allow-Headers", "Content-Type");
+        response.status = 204;
+      });
+    }
+
     if (!config_.webRoot.empty()) {
       server_.set_mount_point("/", config_.webRoot);
+
+      // Precompressed assets: the frontend build writes .gz siblings, so the
+      // daemon serves compression without linking zlib. Runs before routing;
+      // /api is never touched (an SSE stream must never be re-encoded).
+      server_.set_pre_routing_handler([this](const httplib::Request& request, httplib::Response& response) {
+        return serveGzSibling(request, response) ? httplib::Server::HandlerResponse::Handled
+                                                 : httplib::Server::HandlerResponse::Unhandled;
+      });
+
+      // SPA fallback: a deep link is a client-side route, not a file. Any GET
+      // 404 outside /api answers with index.html and lets the router resolve.
+      server_.set_error_handler([this](const httplib::Request& request, httplib::Response& response) {
+        if ((response.status != 404) || (request.method != "GET") || (request.path.rfind("/api", 0U) == 0U) ||
+            (request.path == "/healthz")) {
+          return;
+        }
+        std::string body;
+        if (readWholeFile(config_.webRoot + "/index.html", &body)) {
+          response.status = 200;
+          response.set_header("Cache-Control", "no-cache");
+          response.set_content(body, "text/html");
+        }
+      });
     }
+
+    server_.set_post_routing_handler([this](const httplib::Request& request, httplib::Response& response) {
+      const bool isApi = request.path.rfind("/api", 0U) == 0U;
+      if (!config_.corsOrigin.empty() && isApi) {
+        response.set_header("Access-Control-Allow-Origin", config_.corsOrigin);
+      }
+      if (!config_.webRoot.empty() && !isApi && (request.method == "GET") && (response.status == 200) &&
+          !response.has_header("Cache-Control")) {
+        // Vite emits content-hashed filenames under /assets, so immutable is
+        // exactly right there; index.html must revalidate on every load.
+        const bool hashedAsset = request.path.rfind("/assets/", 0U) == 0U;
+        response.set_header("Cache-Control", hashedAsset ? "public, max-age=31536000, immutable" : "no-cache");
+      }
+    });
+  }
+
+  bool serveGzSibling(const httplib::Request& request, httplib::Response& response) {
+    if (config_.webRoot.empty() || (request.method != "GET") || (request.path.rfind("/api", 0U) == 0U)) {
+      return false;
+    }
+    if (request.get_header_value("Accept-Encoding").find("gzip") == std::string::npos) {
+      return false;
+    }
+    const std::string relative = (request.path == "/") ? "/index.html" : request.path;
+    std::string body;
+    if (!readWholeFile(config_.webRoot + relative + ".gz", &body)) {
+      return false;
+    }
+    response.status = 200;
+    response.set_header("Content-Encoding", "gzip");
+    response.set_header("Vary", "Accept-Encoding");
+    const bool hashedAsset = relative.rfind("/assets/", 0U) == 0U;
+    response.set_header("Cache-Control", hashedAsset ? "public, max-age=31536000, immutable" : "no-cache");
+    response.set_content(body, staticContentType(relative));
+    return true;
+  }
+
+  void serveChannelHistory(const httplib::Request& request, httplib::Response& response) {
+    state::VehicleId vehicle;
+    if (!resolveVehicle(request.matches[1].str(), &vehicle)) {
+      response.status = 404;
+      response.set_content(errorBody("vehicle_not_found", "no such vehicle"), kJsonContentType);
+      return;
+    }
+    if (channelStore_ == nullptr) {
+      response.status = 503;
+      response.set_content(errorBody("no_channel_store", "channel history unavailable"), kJsonContentType);
+      return;
+    }
+
+    const std::string idsParam = request.get_param_value("ids");
+    std::vector<std::string> ids = splitCommaList(idsParam);
+    if (ids.empty()) {
+      for (uint32_t i = 0U; i < state::channel::kCount; ++i) {
+        ids.push_back(state::channelInfo(i).id);
+      }
+    }
+
+    const int64_t nowMs = core::wallClockEpochNanos() / 1000000LL;
+    int64_t toMs = nowMs;
+    int64_t fromMs = 0;
+    uint32_t points = kHistoryDefaultPoints;
+    bool minMax = true;
+    try {
+      if (request.has_param("toMs")) {
+        toMs = std::stoll(request.get_param_value("toMs"));
+      }
+      fromMs = request.has_param("fromMs") ? std::stoll(request.get_param_value("fromMs"))
+                                           : (toMs - kHistoryDefaultWindowMs);
+      if (request.has_param("points")) {
+        const int64_t requested = std::stoll(request.get_param_value("points"));
+        points = (requested < 1) ? 1U : static_cast<uint32_t>(requested);
+      }
+    } catch (const std::exception&) {
+      response.status = 400;
+      response.set_content(errorBody("bad_query", "fromMs/toMs/points must be integers"), kJsonContentType);
+      return;
+    }
+    if (points > kHistoryMaxPoints) {
+      points = kHistoryMaxPoints;
+    }
+    if (request.get_param_value("agg") == "raw") {
+      minMax = false;
+    }
+
+    std::vector<api::ChannelWindow> windows;
+    windows.reserve(ids.size());
+    for (const std::string& id : ids) {
+      const int32_t index = state::channelIndexOf(id);
+      if (index < 0) {
+        response.status = 400;
+        response.set_content(errorBody("unknown_channel", "unknown channel id: " + id), kJsonContentType);
+        return;
+      }
+      api::ChannelWindow window;
+      window.id = id;
+      window.sequence = channelStore_->lastSequence(vehicle, static_cast<uint32_t>(index));
+      window.samples = channelStore_->copyWindow(vehicle, static_cast<uint32_t>(index), fromMs, toMs);
+      windows.push_back(std::move(window));
+    }
+
+    response.set_content(api::serializeChannelHistory(vehicle.text(), fromMs, toMs, points, minMax, windows),
+                         kJsonContentType);
   }
 
   bool resolveVehicle(const std::string& text, state::VehicleId* out) const {
@@ -186,6 +383,11 @@ class HttpServer::Impl {
       cursor->helloSent = true;
       cursor->lastSentSeq = snapshot->sequence;
       cursor->lastHealthSeq = snapshot->sequence;
+      // The client refetches the snapshot AFTER this hello and that snapshot
+      // carries >= this stateSeq, so starting the cursor here cannot skip a
+      // state change.
+      const auto view = snapshot->vehicleViews.find(vehicle);
+      cursor->lastStateSeq = (view != snapshot->vehicleViews.end()) ? view->second->stateSeq : 0U;
       cursor->lastHeartbeat = std::chrono::steady_clock::now();
       return true;
     }
@@ -210,6 +412,14 @@ class HttpServer::Impl {
 
     std::string payload = sseFrame("tick", snapshot->sequence, api::serializeTick(*snapshot, vehicle));
 
+    // Low-rate state rides behind the tick only when its sequence moved --
+    // no deltas, no catch-up: the full small document every time.
+    const auto view = snapshot->vehicleViews.find(vehicle);
+    if ((view != snapshot->vehicleViews.end()) && (view->second->stateSeq > cursor->lastStateSeq)) {
+      payload += sseFrame("state", snapshot->sequence, api::serializeStateDoc(*snapshot, vehicle));
+      cursor->lastStateSeq = view->second->stateSeq;
+    }
+
     // Health is a 1 Hz concern, not a 24 Hz one; sending it on the tick path
     // would be 20x waste.
     const uint64_t healthEvery = static_cast<uint64_t>((interval.count() > 0) ? (1000 / interval.count()) : 20);
@@ -228,13 +438,15 @@ class HttpServer::Impl {
 
   HttpServerConfig config_;
   SnapshotProvider snapshotProvider_;
+  std::shared_ptr<state::ChannelStore> channelStore_;
   httplib::Server server_;
   std::atomic<bool> running_{true};
   std::atomic<uint64_t> sessionCounter_{1U};
 };
 
-HttpServer::HttpServer(HttpServerConfig config, SnapshotProvider snapshotProvider)
-    : impl_(new Impl(std::move(config), std::move(snapshotProvider))) {}
+HttpServer::HttpServer(HttpServerConfig config, SnapshotProvider snapshotProvider,
+                       std::shared_ptr<state::ChannelStore> channelStore)
+    : impl_(new Impl(std::move(config), std::move(snapshotProvider), std::move(channelStore))) {}
 
 HttpServer::~HttpServer() = default;
 

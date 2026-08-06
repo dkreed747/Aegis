@@ -75,6 +75,23 @@ grep -q '"v":1' "${WORK}/snap.json" || fail "snapshot missing api version"
 for key in '"lat"' '"lon"' '"hdgTrue"' '"depth"' '"alt"' '"ageMs"'; do
   grep -q "${key}" "${WORK}/snap.json" || fail "snapshot missing ${key}"
 done
+# Contract v1 additions: the latest-channels array, the state sequence and the
+# low-rate state blocks ride inside the snapshot document.
+for key in '"c":\[' '"stateSeq"' '"features"' '"payloads"' '"configured"'; do
+  grep -q "${key}" "${WORK}/snap.json" || fail "snapshot missing ${key}"
+done
+# The first 1 Hz SAS report can land after the first pose, so give the payload
+# a few extra polls rather than racing it.
+sasSeen=0
+for _ in $(seq 1 10); do
+  if curl -sf --max-time 2 "${BASE}/vehicles/${VEHICLE}/snapshot" 2>/dev/null > "${WORK}/snap.json" \
+     && grep -q '"state":"ACTIVE"' "${WORK}/snap.json"; then
+    sasSeen=1
+    break
+  fi
+  sleep 0.5
+done
+[ "${sasSeen}" -eq 1 ] || fail "SAS payload never went ACTIVE in the snapshot"
 grep -q '"liveness":"LIVE"' "${WORK}/snap.json" \
   || fail "GlobalPose is not LIVE: $(cat "${WORK}/snap.json")"
 
@@ -94,17 +111,34 @@ second="$(jsonNumber "${WORK}/b.json" lat)"
 [ "${first}" != "${second}" ] || fail "pose did not change (${first}); the pipeline is stalled"
 echo "   ok: ${first} -> ${second}"
 
-echo "== SSE stream delivers hello then ticks"
+echo "== SSE stream delivers hello, ticks with channels, and state events"
 timeout 3 curl -sN "${BASE}/vehicles/${VEHICLE}/stream" > "${WORK}/sse.txt" || true
 hello="$(grep -c '^event: hello' "${WORK}/sse.txt" || true)"
 ticks="$(grep -c '^event: tick' "${WORK}/sse.txt" || true)"
+states="$(grep -c '^event: state' "${WORK}/sse.txt" || true)"
 beats="$(grep -c '^: hb' "${WORK}/sse.txt" || true)"
-echo "   hello=${hello} ticks=${ticks} heartbeats=${beats}"
+echo "   hello=${hello} ticks=${ticks} states=${states} heartbeats=${beats}"
 [ "${hello}" -eq 1 ] || fail "expected exactly one hello frame, got ${hello}"
 [ "${ticks}" -ge 20 ] || fail "expected >=20 ticks in 3s, got ${ticks}"
+# The sim reports SAS status at 1 Hz, so at least one low-rate state event
+# must ride the stream in a 3 s window.
+[ "${states}" -ge 1 ] || fail "expected >=1 state event in 3s, got ${states}"
+grep -q '"c":\[' "${WORK}/sse.txt" || fail "tick frames missing the c[] channel array"
 # Heartbeats must NOT fire while data is flowing; if they do, the cadence has
 # regressed back to one keep-alive comment per tick.
 [ "${beats}" -eq 0 ] || fail "heartbeats fired while data flowed"
+
+echo "== channel history returns bucketed samples"
+curl -sf --max-time 5 "${BASE}/vehicles/${VEHICLE}/channels/history?ids=sog&points=100" \
+  > "${WORK}/hist.json" || fail "channels/history request failed"
+grep -q '"min":\[' "${WORK}/hist.json" || fail "history missing min buckets"
+grep -q '"id":"sog"' "${WORK}/hist.json" || fail "history missing the requested channel"
+
+echo "== config declares the topic table"
+curl -sf --max-time 5 "${BASE}/config" > "${WORK}/config.json" || fail "config request failed"
+grep -q '"topics":\[' "${WORK}/config.json" || fail "config missing topics[]"
+grep -q '"supported":false' "${WORK}/config.json" \
+  || fail "config should mark not-yet-decoded topics unsupported"
 
 echo "== healthcheck flag agrees with the running server"
 "${BIN}/aegisd" --healthcheck --port "${PORT}" > /dev/null || fail "healthcheck said unhealthy"

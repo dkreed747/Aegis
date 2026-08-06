@@ -110,7 +110,15 @@ int main(int argc, char** argv) {
   if (hasFlag(argc, argv, "--domain")) {
     config.domainId = static_cast<int32_t>(std::atoi(argValue(argc, argv, "--domain", "").c_str()));
   }
-  const std::string webRoot = argValue(argc, argv, "--www", "");
+  std::string webRoot = argValue(argc, argv, "--www", "");
+  if (webRoot.empty()) {
+    // The container image sets AEGIS_WEB_ROOT; the flag stays for dev runs.
+    const char* webRootEnv = std::getenv("AEGIS_WEB_ROOT");
+    if (webRootEnv != nullptr) {
+      webRoot = webRootEnv;
+    }
+  }
+  const std::string corsOrigin = argValue(argc, argv, "--cors-origin", "");
 
   std::signal(SIGINT, handleSignal);
   std::signal(SIGTERM, handleSignal);
@@ -170,8 +178,20 @@ int main(int argc, char** argv) {
   httpConfig.heartbeatMs = config.api.heartbeatMs;
   httpConfig.maxSessions = config.api.maxSessions;
   httpConfig.webRoot = webRoot;
+  httpConfig.corsOrigin = corsOrigin;
+  for (const aegis::config::TopicSpec& spec : config.topics) {
+    aegis::api::ApiTopicInfo info;
+    info.id = spec.id;
+    info.topic = spec.typeName;
+    info.type = aegis::umaa::shortTypeName(spec.typeName);
+    info.staleAfterS = spec.staleAfterS;
+    info.lateJoin = spec.lateJoin;
+    info.configured = true;
+    info.supported = aegis::umaa::isSupportedTopicType(spec.typeName);
+    httpConfig.topics.push_back(info);
+  }
 
-  aegis::http::HttpServer server(httpConfig, [store] { return store->snapshot(); });
+  aegis::http::HttpServer server(httpConfig, [store] { return store->snapshot(); }, store->channelStore());
 
   // Bind before serving so a port conflict is a startup failure with a clear
   // message, not a silently dead server behind a daemon that looks healthy.

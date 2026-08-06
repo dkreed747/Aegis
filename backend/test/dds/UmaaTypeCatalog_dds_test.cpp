@@ -1,5 +1,3 @@
-#include "aegis/umaa/UmaaTypeCatalog.hpp"
-
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -16,6 +14,7 @@
 #include "aegis/test/DomainIdAllocator.hpp"
 #include "aegis/test/WaitFor.hpp"
 #include "aegis/umaa/UmaaIdentity.hpp"
+#include "aegis/umaa/UmaaTypeCatalog.hpp"
 
 using SpeedReport = UMAA::SA::SpeedStatus::SpeedReportType;
 
@@ -68,9 +67,8 @@ TEST_F(UmaaTypeCatalogDdsTest, CreatesAndTearsDownEverySupportedRuntime) {
   // GIVEN: specs for all five supported types. Topic names must be the real
   // UMAA constants (the catalog binds typed readers), so this test cannot use
   // uniqueTopicName -- the random domain id is the isolation here.
-  runtimes_.push_back(
-      aegis::umaa::createTopicRuntime(makeSpec("GlobalPose", "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType"),
-                                      context_));
+  runtimes_.push_back(aegis::umaa::createTopicRuntime(
+      makeSpec("GlobalPose", "UMAA::SA::GlobalPoseStatus::GlobalPoseReportType"), context_));
   runtimes_.push_back(
       aegis::umaa::createTopicRuntime(makeSpec("Speed", "UMAA::SA::SpeedStatus::SpeedReportType"), context_));
   runtimes_.push_back(
@@ -121,8 +119,7 @@ TEST_F(UmaaTypeCatalogDdsTest, DeliversASpeedSampleIntoTheStore) {
   // THEN: it flows listener -> dispatch -> decoder -> store, and the sog
   // channel ring receives it
   const aegis::state::VehicleId vehicle(aegis::umaa::toGuid(id));
-  const bool arrived = aegis::test::waitFor([&]() {
-    return store_->channelStore()->lastSequence(vehicle, aegis::state::channel::kSog) >= 1U;
-  });
+  const bool arrived = aegis::test::waitFor(
+      [&]() { return store_->channelStore()->lastSequence(vehicle, aegis::state::channel::kSog) >= 1U; });
   EXPECT_TRUE(arrived) << "speed sample never reached the channel store";
 }

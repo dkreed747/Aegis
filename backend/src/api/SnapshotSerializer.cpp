@@ -1,5 +1,6 @@
 #include "aegis/api/SnapshotSerializer.hpp"
 
+#include "aegis/api/StateDocSerializer.hpp"
 #include "aegis/core/JsonWriter.hpp"
 #include "aegis/health/FreshnessPolicy.hpp"
 #include "aegis/state/ChannelCatalog.hpp"
@@ -14,8 +15,10 @@ static const uint8_t kMetersPrecision = 2U;
 // The 13 channels live in state/ChannelCatalog, shared with the store's
 // append indices, so hello.channelOrder cannot drift from the data it names.
 
-static const char* kPoseOrder[] = {"lat", "lon", "hdgTrue", "course", "depth", "alt", "roll", "pitch", "yaw", "ageMs"};
-static const std::size_t kPoseFieldCount = 10U;
+// Nine slots: attitude yaw IS the design's "Heading °T", so hdgTrue carries
+// it and a separate yaw slot would be the same number twice.
+static const char* kPoseOrder[] = {"lat", "lon", "hdgTrue", "course", "depth", "alt", "roll", "pitch", "ageMs"};
+static const std::size_t kPoseFieldCount = 9U;
 
 static int64_t toMillis(int64_t nanos) { return nanos / kNanosPerMilli; }
 
@@ -44,8 +47,6 @@ static void writePoseObject(aegis::core::JsonWriter* writer, const aegis::state:
   writer->writeNumber(pose.rollDeg, kAnglePrecision);
   writer->key("pitch");
   writer->writeNumber(pose.pitchDeg, kAnglePrecision);
-  writer->key("yaw");
-  writer->writeNumber(pose.yawDeg, kAnglePrecision);
   // Absent optionals are OMITTED, never zero-filled: the UI must be able to
   // render an em dash for a field the vehicle does not publish.
   if (pose.depthMeters.has_value()) {
@@ -59,6 +60,23 @@ static void writePoseObject(aegis::core::JsonWriter* writer, const aegis::state:
   writer->key("ageMs");
   writer->writeInt(static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
   writer->endObject();
+}
+
+//! Latest value per channel, all 13 always, in channelOrder. Null means
+//! never-seen, or a failed derived-channel pairing. Every session at the same
+//! tick gets byte-identical frames, which is what makes the shared tick cache
+//! possible.
+static void writeChannelsArray(aegis::core::JsonWriter* writer, const aegis::state::VehicleView& view) {
+  writer->key("c");
+  writer->beginArray();
+  for (uint32_t i = 0U; i < aegis::state::channel::kCount; ++i) {
+    if (view.latestChannels[i].has_value()) {
+      writer->writeNumber(static_cast<aegis::core::flt64_t>(view.latestChannels[i].value().value), kAnglePrecision);
+    } else {
+      writer->writeNull();
+    }
+  }
+  writer->endArray();
 }
 
 static void writeHealthArray(aegis::core::JsonWriter* writer, const aegis::state::MonitorSnapshot& snapshot) {
@@ -88,6 +106,10 @@ static void writeHealthArray(aegis::core::JsonWriter* writer, const aegis::state
       writer->writeString(record.channelId);
       writer->key("topic");
       writer->writeString(record.topicName);
+      writer->key("type");
+      writer->writeString(record.typeName);
+      writer->key("configured");
+      writer->writeBool(record.configured);
       writer->key("liveness");
       writer->writeString(aegis::health::toString(record.liveness));
       writer->key("stale");
@@ -169,7 +191,7 @@ std::string serializeSnapshot(const state::MonitorSnapshot& snapshot, const stat
   writer.writeInt(kApiVersion);
   writer.key("tMs");
   writer.writeInt(toMillis(snapshot.generatedEpochNs));
-  writer.key("snapshotSeq");
+  writer.key("seq");
   writer.writeUInt(snapshot.sequence);
 
   auto found = snapshot.vehicleViews.find(vehicle);
@@ -186,6 +208,15 @@ std::string serializeSnapshot(const state::MonitorSnapshot& snapshot, const stat
   if ((found != snapshot.vehicleViews.end()) && found->second->pose.has_value()) {
     writer.key("pose");
     writePoseObject(&writer, snapshot, found->second->pose.value());
+  }
+  if (found != snapshot.vehicleViews.end()) {
+    writeChannelsArray(&writer, *found->second);
+    // The snapshot carries the same low-rate content as the SSE state event,
+    // plus its stateSeq, so a reconnecting client can discard state events
+    // that raced the refetch.
+    writer.key("stateSeq");
+    writer.writeUInt(found->second->stateSeq);
+    writeStateContent(&writer, snapshot, *found->second);
   }
 
   writeHealthArray(&writer, snapshot);
@@ -225,11 +256,13 @@ std::string serializeTick(const state::MonitorSnapshot& snapshot, const state::V
     }
     writer.writeNumber(pose.rollDeg, kAnglePrecision);
     writer.writeNumber(pose.pitchDeg, kAnglePrecision);
-    writer.writeNumber(pose.yawDeg, kAnglePrecision);
     writer.writeInt(static_cast<int64_t>(poseAgeSeconds(snapshot, pose) * 1000.0));
     writer.endArray();
   } else {
     writer.writeNull();
+  }
+  if (found != snapshot.vehicleViews.end()) {
+    writeChannelsArray(&writer, *found->second);
   }
   writer.endObject();
   return out;
@@ -257,9 +290,9 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
   writer.writeInt(kApiVersion);
   writer.key("sessionId");
   writer.writeString(sessionId);
-  writer.key("serverMs");
+  writer.key("tMs");
   writer.writeInt(toMillis(snapshot.generatedEpochNs));
-  writer.key("snapshotSeq");
+  writer.key("seq");
   writer.writeUInt(snapshot.sequence);
   writer.key("tickHz");
   writer.writeInt(tickHz);
@@ -283,7 +316,8 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
   return out;
 }
 
-std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions) {
+std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions,
+                            const std::vector<ApiTopicInfo>& topics) {
   std::string out;
   core::JsonWriter writer(&out);
   writer.beginObject();
@@ -322,6 +356,41 @@ std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSess
     writer.endObject();
   }
   writer.endArray();
+
+  writer.key("topics");
+  writer.beginArray();
+  for (const ApiTopicInfo& topic : topics) {
+    writer.beginObject();
+    writer.key("id");
+    writer.writeString(topic.id);
+    writer.key("topic");
+    writer.writeString(topic.topic);
+    writer.key("type");
+    writer.writeString(topic.type);
+    writer.key("staleAfterS");
+    writer.writeNumber(topic.staleAfterS, 2U);
+    writer.key("lateJoin");
+    writer.writeBool(topic.lateJoin);
+    writer.key("configured");
+    writer.writeBool(topic.configured);
+    writer.key("supported");
+    writer.writeBool(topic.supported);
+    writer.endObject();
+  }
+  writer.endArray();
+
+  // Populated by the specialization registry from M5 on; the keys exist now
+  // so clients can bind to them without a second contract change.
+  writer.key("specializations");
+  writer.beginObject();
+  writer.key("registered");
+  writer.beginArray();
+  writer.endArray();
+  writer.key("seen");
+  writer.beginArray();
+  writer.endArray();
+  writer.endObject();
+
   writer.endObject();
   return out;
 }
