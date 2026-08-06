@@ -126,10 +126,39 @@ test:web:
     paths:
       - frontend/dist/
 
+# Mirror the Playwright image into this project's registry so test:web-e2e never
+# depends on reaching mcr.microsoft.com in the release path (issue #10). Re-runs
+# whenever the pinned tag could change; skopeo skips blobs the registry already has.
+mirror:e2e-image:
+  stage: .pre
+  image:
+    name: quay.io/skopeo/stable:latest
+    entrypoint: [""]
+  needs: []
+  timeout: 10m
+  allow_failure: true
+  variables:
+    GIT_STRATEGY: none
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - skopeo copy --dest-creds "gitlab-ci-token:${CI_JOB_TOKEN}"
+        docker://mcr.microsoft.com/playwright:v1.62.1-noble
+        docker://${CI_REGISTRY_IMAGE}/playwright:v1.62.1-noble
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - frontend/package.json
+    - when: manual
+
 test:web-e2e:
   stage: test
-  image: mcr.microsoft.com/playwright:v1.62.1-noble
-  needs: []
+  # Mirrored from mcr.microsoft.com/playwright; tag must match @playwright/test
+  # in frontend/package.json — bump both together.
+  image: "${CI_REGISTRY_IMAGE}/playwright:v1.62.1-noble"
+  needs:
+    - job: mirror:e2e-image
+      optional: true
+  timeout: 15m
   variables:
     GIT_SUBMODULE_STRATEGY: none
     npm_config_cache: .npm
