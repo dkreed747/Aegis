@@ -29,6 +29,18 @@ export default tseslint.config(
               name: '@phosphor-icons/react',
               message: 'Import icons from @/components/common/Icon instead.',
             },
+            {
+              name: 'maplibre-gl',
+              message:
+                'Import maplibre-gl only under components/map/ (use the MapLibreMap wrapper).',
+            },
+          ],
+          patterns: [
+            {
+              group: ['maplibre-gl/*'],
+              message:
+                'Import maplibre-gl only under components/map/ (use the MapLibreMap wrapper).',
+            },
           ],
         },
       ],
@@ -38,6 +50,22 @@ export default tseslint.config(
     files: ['src/components/common/Icon.tsx'],
     rules: {
       'no-restricted-imports': 'off',
+    },
+  },
+  {
+    files: ['src/components/map/**', 'tests/setup/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@phosphor-icons/react',
+              message: 'Import icons from @/components/common/Icon instead.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

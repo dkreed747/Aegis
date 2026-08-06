@@ -4,6 +4,7 @@ import styles from '@/App.module.css';
 import { GlobalHotkeys } from '@/components/common/GlobalHotkeys';
 import { Toast } from '@/components/common/Toast';
 import { HeaderBar } from '@/components/header/HeaderBar';
+import { MapView } from '@/components/map/MapView';
 import { Rail } from '@/components/rail/Rail';
 import { RailToggle } from '@/components/rail/RailToggle';
 import { BottomBar } from '@/components/timeline/BottomBar';
@@ -30,6 +31,7 @@ export default function App() {
     <div className={styles.aegis}>
       <HeaderBar />
       <main className={styles.mapRegion}>
+        <MapView />
         <RailToggle />
         {railOpen && <Rail />}
       </main>

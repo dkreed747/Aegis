@@ -1,0 +1,9 @@
+.mapView {
+  position: absolute;
+  inset: 0;
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+}

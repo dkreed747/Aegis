@@ -25,11 +25,23 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks: (id: string) =>
+          id.includes('node_modules/maplibre-gl') ? 'maplibre' : undefined,
+      },
+    },
   },
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup/vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     globals: true,
+    alias: [
+      {
+        find: /^maplibre-gl$/,
+        replacement: fileURLToPath(new URL('./tests/setup/maplibre-gl-mock.ts', import.meta.url)),
+      },
+    ],
   },
 });

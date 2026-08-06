@@ -2,6 +2,8 @@ import type { StoreApi } from 'zustand';
 
 import type { StoreState } from '@/store';
 import { useStore } from '@/store';
+import { breadcrumbs } from '@/telemetry/breadcrumb';
+import type { BreadcrumbAccumulator } from '@/telemetry/breadcrumb';
 import { telemetryBus } from '@/telemetry/TelemetryBus';
 import type { TelemetryBus } from '@/telemetry/TelemetryBus';
 import { reduceConnection } from '@/transport/ConnectionMachine';
@@ -19,12 +21,14 @@ export interface TransportControllerDeps {
   source: DataSource;
   bus: TelemetryBus;
   store: StoreApi<StoreState>;
+  crumbs?: BreadcrumbAccumulator;
 }
 
 export class TransportController {
   private readonly source: DataSource;
   private readonly bus: TelemetryBus;
   private readonly store: StoreApi<StoreState>;
+  private readonly crumbs: BreadcrumbAccumulator;
 
   private connState: ConnState = 'idle';
   private hello: ParsedHello | null = null;
@@ -37,6 +41,7 @@ export class TransportController {
     this.source = deps.source;
     this.bus = deps.bus;
     this.store = deps.store;
+    this.crumbs = deps.crumbs ?? breadcrumbs;
   }
 
   start(): void {
@@ -53,6 +58,7 @@ export class TransportController {
       }),
       this.source.on('tick', (tick) => {
         this.bus.pushTick(tick);
+        this.crumbs.push(this.bus.latestPose.lat, this.bus.latestPose.lon, tick.t);
         this.resetWatchdog();
         this.dispatch('TICK');
       }),
@@ -116,6 +122,7 @@ export class TransportController {
       this.clearWatchdog();
       this.source.disconnect();
       this.bus.clear();
+      this.crumbs.clear();
       this.hello = null;
       this.store.getState().clearSession();
     }
@@ -148,6 +155,13 @@ export class TransportController {
     try {
       const snapshot = await this.source.fetchSnapshot(vehicleId);
       this.bus.seedPose(snapshot.pose);
+      if (snapshot.pose != null) {
+        this.crumbs.push(
+          snapshot.pose.lat ?? null,
+          snapshot.pose.lon ?? null,
+          snapshot.tMs ?? snapshot.serverMs ?? Date.now(),
+        );
+      }
       if (snapshot.health !== undefined) {
         this.store.getState().setHealth(snapshot.health);
       }
