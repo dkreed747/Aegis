@@ -1,5 +1,3 @@
-#include "aegis/dds/BuiltinDiscoveryReader.hpp"
-
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -10,6 +8,7 @@
 #include "UMAA/SA/SpeedStatus/SpeedReportType.hpp"
 #include "aegis/core/SampleDispatcher.hpp"
 #include "aegis/core/SteadyMonotonicClock.hpp"
+#include "aegis/dds/BuiltinDiscoveryReader.hpp"
 #include "aegis/dds/DdsParticipant.hpp"
 #include "aegis/dds/QosCatalog.hpp"
 #include "aegis/test/DomainIdAllocator.hpp"

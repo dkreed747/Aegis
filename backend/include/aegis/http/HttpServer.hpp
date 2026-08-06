@@ -29,6 +29,11 @@ struct HttpServerConfig {
   std::string corsOrigin;
   //! The configured topic table for /api/v1/config.
   std::vector<api::ApiTopicInfo> topics;
+  //! Specialization topics the build can decode (static after startup).
+  std::vector<std::string> specializationsRegistered;
+  //! Live view of every specializationTopic seen on the bus; called on HTTP
+  //! threads, so the provider must be internally synchronized.
+  std::function<std::vector<std::string>()> seenSpecializationsProvider;
 };
 
 //! \brief REST + Server-Sent Events over vendored cpp-httplib.

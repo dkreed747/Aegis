@@ -19,7 +19,10 @@
 #include "aegis/http/HealthCheck.hpp"
 #include "aegis/http/HttpServer.hpp"
 #include "aegis/state/StateStore.hpp"
+#include "aegis/umaa/MissionComposer.hpp"
+#include "aegis/umaa/SpecializationRegistry.hpp"
 #include "aegis/umaa/UmaaTypeCatalog.hpp"
+#include "aegis/umaa/WaterZoneHandler.hpp"
 
 static std::atomic<bool> g_running{true};
 
@@ -145,9 +148,36 @@ int main(int argc, char** argv) {
   });
 
   aegis::core::SampleDispatcher dispatcher(clock, std::chrono::milliseconds(config.dispatch.tickMs));
-  dispatcher.setTickHandler([store](uint64_t nowNs) { store->flush(nowNs); });
 
   aegis::dds::DdsParticipant participant(config.domainId);
+
+  std::shared_ptr<aegis::umaa::SpecializationIndex> specializationIndex =
+      std::make_shared<aegis::umaa::SpecializationIndex>();
+  aegis::umaa::SpecializationContext specializationContext;
+  specializationContext.participant = &participant;
+  specializationContext.dispatcher = &dispatcher;
+  specializationContext.clock = clock;
+  specializationContext.healthRegistry = healthRegistry.get();
+  specializationContext.index = specializationIndex.get();
+  specializationContext.staleAfterS = config.specializations.staleAfterS;
+  std::shared_ptr<aegis::umaa::SpecializationRegistry> specializationRegistry =
+      std::make_shared<aegis::umaa::SpecializationRegistry>(specializationContext,
+                                                            config.specializations.autoSubscribe);
+  // THE extension point: one more decodable specialization = one handler
+  // class + the registerHandler line below (+ a frontend registry entry).
+  specializationRegistry->registerHandler(std::make_unique<aegis::umaa::WaterZoneHandler>());
+
+  std::shared_ptr<aegis::umaa::MissionComposer> composer =
+      std::make_shared<aegis::umaa::MissionComposer>(specializationIndex.get());
+
+  const aegis::core::flt64_t specializationStaleS = config.specializations.staleAfterS;
+  dispatcher.setTickHandler([store, specializationRegistry, composer, specializationStaleS](uint64_t nowNs) {
+    // Order matters: pending reader creation happens OUTSIDE the drain lock,
+    // composition joins whatever is decoded, then the flush publishes.
+    specializationRegistry->processPending();
+    composer->compose(store.get(), nowNs, specializationStaleS);
+    store->flush(nowNs);
+  });
 
   aegis::umaa::ReaderContext readerContext;
   readerContext.participant = &participant;
@@ -155,6 +185,8 @@ int main(int argc, char** argv) {
   readerContext.clock = clock;
   readerContext.sink = store;
   readerContext.healthRegistry = healthRegistry.get();
+  readerContext.specializationRegistry = specializationRegistry.get();
+  readerContext.missionComposer = composer.get();
 
   std::vector<std::unique_ptr<aegis::umaa::ITopicRuntime>> runtimes;
   for (const aegis::config::TopicSpec& spec : config.topics) {
@@ -194,6 +226,8 @@ int main(int argc, char** argv) {
   httpConfig.maxSessions = config.api.maxSessions;
   httpConfig.webRoot = webRoot;
   httpConfig.corsOrigin = corsOrigin;
+  httpConfig.specializationsRegistered = specializationRegistry->registeredTopics();
+  httpConfig.seenSpecializationsProvider = [specializationRegistry]() { return specializationRegistry->seenTopics(); };
   for (const aegis::config::TopicSpec& spec : config.topics) {
     aegis::api::ApiTopicInfo info;
     info.id = spec.id;
@@ -237,6 +271,7 @@ int main(int argc, char** argv) {
     httpThread.join();
   }
   dispatcher.stop();
+  specializationRegistry->stopAll();
   if (discovery != nullptr) {
     discovery->stop();
   }

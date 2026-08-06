@@ -137,9 +137,11 @@ class HttpServer::Impl {
  private:
   void registerRoutes() {
     server_.Get("/api/v1/config", [this](const httplib::Request&, httplib::Response& response) {
-      response.set_content(
-          api::serializeConfig(config_.tickHz, config_.heartbeatMs, config_.maxSessions, config_.topics),
-          kJsonContentType);
+      const std::vector<std::string> seen =
+          config_.seenSpecializationsProvider ? config_.seenSpecializationsProvider() : std::vector<std::string>();
+      response.set_content(api::serializeConfig(config_.tickHz, config_.heartbeatMs, config_.maxSessions,
+                                                config_.topics, config_.specializationsRegistered, seen),
+                           kJsonContentType);
     });
 
     server_.Get("/api/v1/vehicles", [this](const httplib::Request&, httplib::Response& response) {

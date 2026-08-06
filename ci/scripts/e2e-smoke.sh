@@ -133,6 +133,23 @@ grep -q '"c":\[' "${WORK}/sse.txt" || fail "tick frames missing the c[] channel 
 # regressed back to one keep-alive comment per tick.
 [ "${beats}" -eq 0 ] || fail "heartbeats fired while data flowed"
 
+echo "== the specialization spine decodes the sim's water zones"
+zonesSeen=0
+for _ in $(seq 1 10); do
+  if curl -sf --max-time 2 "${BASE}/vehicles/${VEHICLE}/snapshot" 2>/dev/null > "${WORK}/zones.json" \
+     && grep -q '"decoded":true' "${WORK}/zones.json" \
+     && grep -q '"styleHint":"keepIn"' "${WORK}/zones.json" \
+     && grep -q '"type":"polygon"' "${WORK}/zones.json" \
+     && grep -q '"type":"ellipse"' "${WORK}/zones.json" \
+     && grep -q 'OpArea Alpha' "${WORK}/zones.json"; then
+    zonesSeen=1
+    break
+  fi
+  sleep 0.5
+done
+[ "${zonesSeen}" -eq 1 ] || fail "decoded water-zone features never reached the snapshot"
+echo "   ok: OpArea Alpha (polygon, keep-in) + ellipse keep-out decoded"
+
 echo "== channel history returns bucketed samples"
 curl -sf --max-time 5 "${BASE}/vehicles/${VEHICLE}/channels/history?ids=sog&points=100" \
   > "${WORK}/hist.json" || fail "channels/history request failed"

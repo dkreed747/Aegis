@@ -319,7 +319,8 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
 }
 
 std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions,
-                            const std::vector<ApiTopicInfo>& topics) {
+                            const std::vector<ApiTopicInfo>& topics, const std::vector<std::string>& registered,
+                            const std::vector<std::string>& seen) {
   std::string out;
   core::JsonWriter writer(&out);
   writer.beginObject();
@@ -381,15 +382,19 @@ std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSess
   }
   writer.endArray();
 
-  // Populated by the specialization registry from M5 on; the keys exist now
-  // so clients can bind to them without a second contract change.
   writer.key("specializations");
   writer.beginObject();
   writer.key("registered");
   writer.beginArray();
+  for (const std::string& topic : registered) {
+    writer.writeString(topic);
+  }
   writer.endArray();
   writer.key("seen");
   writer.beginArray();
+  for (const std::string& topic : seen) {
+    writer.writeString(topic);
+  }
   writer.endArray();
   writer.endObject();
 

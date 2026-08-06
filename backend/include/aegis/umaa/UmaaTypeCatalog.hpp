@@ -14,14 +14,21 @@
 
 namespace aegis::umaa {
 
+class SpecializationRegistry;
+class MissionComposer;
+
 //! \brief Everything a topic runtime needs to come to life. Raw pointers are
-//! non-owning; the daemon guarantees they outlive every runtime.
+//! non-owning; the daemon guarantees they outlive every runtime. The mission
+//! pointers stay null in contexts (tests, tools) that only exercise the
+//! simple source-keyed topics.
 struct ReaderContext {
   dds::DdsParticipant* participant = nullptr;
   core::SampleDispatcher* dispatcher = nullptr;
   std::shared_ptr<core::IMonotonicClock> clock;
   std::shared_ptr<state::IStateSink> sink;
   health::HealthRegistry* healthRegistry = nullptr;
+  SpecializationRegistry* specializationRegistry = nullptr;
+  MissionComposer* missionComposer = nullptr;
 };
 
 //! \brief The compile-time table mapping UMAA type-name strings to typed

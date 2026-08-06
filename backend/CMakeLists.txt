@@ -44,19 +44,34 @@ aegis_add_library(ingest
     src/dds/DdsParticipant.cpp
     src/dds/ListeningReader.cpp
     src/dds/QosCatalog.cpp
+    src/umaa/ConditionalReportRuntime.cpp
+    src/umaa/ConditionalSetAssembler.cpp
+    src/umaa/ElevationDecoder.cpp
     src/umaa/GlobalPoseDecoder.cpp
+    src/umaa/MissionComposer.cpp
     src/umaa/SASConfigDecoder.cpp
     src/umaa/SASStatusDecoder.cpp
+    src/umaa/ShapeDecoder.cpp
+    src/umaa/SpecializationIndex.cpp
+    src/umaa/SpecializationRegistry.cpp
     src/umaa/SpeedDecoder.cpp
     src/umaa/UmaaIdentity.cpp
     src/umaa/UmaaTypeCatalog.cpp
     src/umaa/VelocityDecoder.cpp
+    src/umaa/WaterZoneHandler.cpp
   PUBLIC_DEPS
     aegis::model
     aegis::config
     umaa-cpp::umaa-cpp
     CycloneDDS-CXX::ddscxx
     CycloneDDS::ddsc)
+
+# -include is guaranteed-first, so no header ordering can beat it: every
+# ingest TU sees the passive redefinitions of UMAA_LOG_* before umaa-cpp's
+# Logger.h, keeping LargeSet/LargeList from publishing LogReports onto the
+# bus this monitor is supposed to only observe.
+target_compile_options(aegis-ingest PRIVATE
+  -include ${CMAKE_CURRENT_SOURCE_DIR}/include/aegis/umaa/PassiveLogMacros.hpp)
 
 # aegis-http is the only place cpp-httplib appears, and it appears only in the
 # .cpp behind a pimpl -- see third-party/README.md.
@@ -77,6 +92,7 @@ target_link_libraries(aegisd PRIVATE aegis::config aegis::ingest aegis::http)
 if(AEGIS_BUILD_TOOLS)
   # Tools use the flat "clients/Name.hpp" include style per CLAUDE.md.
   add_executable(aegis-vehicle-sim
+    tools/clients/MissionScenario.cpp
     tools/clients/VehicleSimulator.cpp
     tools/clients/simMain.cpp)
   target_include_directories(aegis-vehicle-sim PRIVATE tools)

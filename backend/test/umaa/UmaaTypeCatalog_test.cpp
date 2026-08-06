@@ -3,14 +3,15 @@
 #include <gtest/gtest.h>
 
 TEST(UmaaTypeCatalogTest, KnowsExactlyTheCompiledTypes) {
-  // GIVEN: the five type names the M2 catalog compiles readers for
-  // WHEN/THEN: each is supported and an arbitrary string is not
+  // GIVEN: the type names this build compiles readers for
+  // WHEN/THEN: each is supported and a not-yet-decoded type is not
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SA::GlobalPoseStatus::GlobalPoseReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SA::SpeedStatus::SpeedReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SA::VelocityStatus::VelocityReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SEM::SASStatus::SASStatusReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SEM::SASConfig::SASConfigReportType"));
-  EXPECT_FALSE(aegis::umaa::isSupportedTopicType("UMAA::MM::ConditionalReport::ConditionalReportType"));
+  EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::MM::ConditionalReport::ConditionalReportType"));
+  EXPECT_FALSE(aegis::umaa::isSupportedTopicType("UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType"));
 }
 
 TEST(UmaaTypeCatalogTest, ShortensTypeNamesToTheLastComponent) {
@@ -25,8 +26,8 @@ TEST(UmaaTypeCatalogTest, ReturnsNullForAnUnsupportedTypeBeforeTouchingDds) {
   // GIVEN: a spec whose type is not compiled in, and a context with no
   // participant at all
   aegis::config::TopicSpec spec;
-  spec.id = "Conditional";
-  spec.typeName = "UMAA::MM::ConditionalReport::ConditionalReportType";
+  spec.id = "ObjectiveExecution";
+  spec.typeName = "UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType";
   const aegis::umaa::ReaderContext context;
 
   // WHEN: a runtime is requested

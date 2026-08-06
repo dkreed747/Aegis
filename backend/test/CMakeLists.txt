@@ -44,12 +44,16 @@ if(AEGIS_BUILD_TESTS)
     LABELS "unit;umaa"
     DEPS aegis::ingest
     SOURCES
+      umaa/ConditionalSetAssembler_test.cpp
       umaa/GlobalPoseDecoder_test.cpp
+      umaa/MissionComposer_test.cpp
       umaa/SASConfigDecoder_test.cpp
       umaa/SASStatusDecoder_test.cpp
+      umaa/SpecializationRegistry_test.cpp
       umaa/SpeedDecoder_test.cpp
       umaa/UmaaTypeCatalog_test.cpp
-      umaa/VelocityDecoder_test.cpp)
+      umaa/VelocityDecoder_test.cpp
+      umaa/WaterZoneHandler_test.cpp)
 endif()
 
 if(AEGIS_BUILD_DDS_TESTS)
@@ -59,6 +63,7 @@ if(AEGIS_BUILD_DDS_TESTS)
     SOURCES
       dds/BuiltinDiscovery_dds_test.cpp
       dds/ListeningReader_dds_test.cpp
+      dds/SpecializationSpine_dds_test.cpp
       dds/UmaaTypeCatalog_dds_test.cpp)
 
   # RESOURCE_LOCK, not RUN_SERIAL: DDS tests serialise against each other while

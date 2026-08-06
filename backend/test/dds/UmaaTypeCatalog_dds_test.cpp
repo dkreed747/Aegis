@@ -98,8 +98,12 @@ TEST_F(UmaaTypeCatalogDdsTest, DeliversASpeedSampleIntoTheStore) {
   runtimes_.front()->start();
   dispatcher_->start();
 
-  ::dds::pub::Publisher publisher(participant_->participant());
-  ::dds::topic::Topic<SpeedReport> topic(participant_->participant(), UMAA::SA::SpeedStatus::SpeedReportTypeTopic);
+  // The writer lives on its OWN participant, like the real simulator: sharing
+  // the monitor's participant would mean a second Topic object with the same
+  // name on one participant, which is not how any real publisher arrives.
+  ::dds::domain::DomainParticipant remote(domainId_);
+  ::dds::pub::Publisher publisher(remote);
+  ::dds::topic::Topic<SpeedReport> topic(remote, UMAA::SA::SpeedStatus::SpeedReportTypeTopic);
   ::dds::pub::DataWriter<SpeedReport> writer(publisher, topic, aegis::dds::compatibleWriterQos());
 
   SpeedReport report;

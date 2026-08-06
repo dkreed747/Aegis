@@ -9,6 +9,7 @@
 #include <thread>
 
 #include "aegis/dds/QosCatalog.hpp"
+#include "clients/MissionScenario.hpp"
 #include "clients/VehicleSimulator.hpp"
 
 using PoseType = UMAA::SA::GlobalPoseStatus::GlobalPoseReportType;
@@ -58,6 +59,8 @@ int main(int argc, char** argv) {
   dds::pub::DataWriter<SasConfigType> sasConfigWriter(publisher, sasConfigTopic, aegis::dds::compatibleWriterQos());
 
   aegis::tools::VehicleSimulator simulator(sourceId, 42.218514, -80.065171);
+  aegis::tools::MissionScenario scenario(participant, publisher, sourceId, 42.218514, -80.065171);
+  scenario.publishScenario();
 
   const int32_t safeRate = (rateHz > 0) ? rateHz : 24;
   const std::chrono::milliseconds period(1000 / safeRate);

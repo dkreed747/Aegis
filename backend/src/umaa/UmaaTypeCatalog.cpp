@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "UMAA/MM/ConditionalReport/ConditionalReportType.hpp"
 #include "UMAA/SA/GlobalPoseStatus/GlobalPoseReportType.hpp"
 #include "UMAA/SA/SpeedStatus/SpeedReportType.hpp"
 #include "UMAA/SA/VelocityStatus/VelocityReportType.hpp"
@@ -9,6 +10,7 @@
 #include "UMAA/SEM/SASStatus/SASStatusReportType.hpp"
 #include "aegis/dds/ListeningReader.hpp"
 #include "aegis/dds/QosCatalog.hpp"
+#include "aegis/umaa/ConditionalReportRuntime.hpp"
 #include "aegis/umaa/GlobalPoseDecoder.hpp"
 #include "aegis/umaa/SASConfigDecoder.hpp"
 #include "aegis/umaa/SASStatusDecoder.hpp"
@@ -48,7 +50,8 @@ bool isSupportedTopicType(const std::string& typeName) {
          (typeName == ::UMAA::SA::SpeedStatus::SpeedReportTypeTopic) ||
          (typeName == ::UMAA::SA::VelocityStatus::VelocityReportTypeTopic) ||
          (typeName == ::UMAA::SEM::SASStatus::SASStatusReportTypeTopic) ||
-         (typeName == ::UMAA::SEM::SASConfig::SASConfigReportTypeTopic);
+         (typeName == ::UMAA::SEM::SASConfig::SASConfigReportTypeTopic) ||
+         (typeName == ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic);
 }
 
 std::string shortTypeName(const std::string& typeName) {
@@ -79,6 +82,9 @@ std::unique_ptr<ITopicRuntime> createTopicRuntime(const config::TopicSpec& spec,
   if (spec.typeName == ::UMAA::SEM::SASConfig::SASConfigReportTypeTopic) {
     return std::make_unique<SimpleTopicRuntime<::UMAA::SEM::SASConfig::SASConfigReportType, SASConfigDecoder>>(
         spec, ::UMAA::SEM::SASConfig::SASConfigReportTypeTopic, context);
+  }
+  if (spec.typeName == ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic) {
+    return std::make_unique<ConditionalReportRuntime>(spec, context);
   }
   return nullptr;
 }

@@ -134,7 +134,12 @@ class ListeningReader : public core::IReaderEvents, public core::IDrainable {
         } else {
           ++keyOnlyCount;
           if (handler_) {
-            handler_(DataType(), meta);
+            // Key-only sample (dispose/unregister): Cyclone still deserializes
+            // the @key fields, and handlers route removals by them --
+            // set-element eviction, specialization retirement, objective
+            // cleanup all depend on this being the real sample, not a
+            // default-constructed one.
+            handler_(it->data(), meta);
           }
         }
       }

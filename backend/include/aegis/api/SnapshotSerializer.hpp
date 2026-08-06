@@ -47,8 +47,11 @@ std::string serializeHello(const state::MonitorSnapshot& snapshot, const std::st
                            int32_t heartbeatMs);
 
 //! \brief GET /api/v1/config -- the extension points the UI is driven by.
+//! `registered` = specialization topics this build can decode; `seen` = every
+//! specializationTopic string that has appeared on the bus, decodable or not.
 std::string serializeConfig(int32_t tickHz, int32_t heartbeatMs, int32_t maxSessions,
-                            const std::vector<ApiTopicInfo>& topics);
+                            const std::vector<ApiTopicInfo>& topics, const std::vector<std::string>& registered,
+                            const std::vector<std::string>& seen);
 
 }  // namespace aegis::api
 
