@@ -16,6 +16,8 @@ namespace aegis::umaa {
 
 class SpecializationRegistry;
 class MissionComposer;
+class ObjectiveTracker;
+class ObjectivePool;
 
 //! \brief Everything a topic runtime needs to come to life. Raw pointers are
 //! non-owning; the daemon guarantees they outlive every runtime. The mission
@@ -29,6 +31,8 @@ struct ReaderContext {
   health::HealthRegistry* healthRegistry = nullptr;
   SpecializationRegistry* specializationRegistry = nullptr;
   MissionComposer* missionComposer = nullptr;
+  ObjectiveTracker* objectiveTracker = nullptr;
+  ObjectivePool* objectivePool = nullptr;
 };
 
 //! \brief The compile-time table mapping UMAA type-name strings to typed

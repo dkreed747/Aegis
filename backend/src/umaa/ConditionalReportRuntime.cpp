@@ -20,17 +20,16 @@ ConditionalReportRuntime::ConditionalReportRuntime(const config::TopicSpec& spec
     elementId = spec.companions.front().id;
   }
 
-  reportHealth_ = std::make_shared<health::TopicHealthRecorder>(
-      spec.id, ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic, "ConditionalReportType", spec.staleAfterS,
-      spec.deadAfterS);
+  reportHealth_ =
+      std::make_shared<health::TopicHealthRecorder>(spec.id, ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic,
+                                                    "ConditionalReportType", spec.staleAfterS, spec.deadAfterS);
   context.healthRegistry->add(reportHealth_);
   elementHealth_ = std::make_shared<health::TopicHealthRecorder>(
       elementId, ::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElementTopic,
       "ConditionalReportTypeConditionalsSetElement", elementStaleS, elementDeadS);
   context.healthRegistry->add(elementHealth_);
 
-  const ::dds::sub::qos::DataReaderQos reportQos =
-      spec.lateJoin ? dds::lateJoinReaderQos() : dds::monitorReaderQos();
+  const ::dds::sub::qos::DataReaderQos reportQos = spec.lateJoin ? dds::lateJoinReaderQos() : dds::monitorReaderQos();
 
   // Element-before-report is the normal case under TRANSIENT_LOCAL, so the
   // element reader always late-joins regardless of the report's setting.

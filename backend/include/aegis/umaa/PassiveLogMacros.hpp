@@ -15,14 +15,24 @@
 // debugging. PassiveLogGuard_dds_test proves no LogReport writer appears.
 
 #define UMAA_LOG_TRACE(logger, message) \
-  { LOG4CXX_TRACE(logger, message); }
+  {                                     \
+    LOG4CXX_TRACE(logger, message);     \
+  }
 #define UMAA_LOG_DEBUG(logger, message) \
-  { LOG4CXX_TRACE(logger, message); }
+  {                                     \
+    LOG4CXX_TRACE(logger, message);     \
+  }
 #define UMAA_LOG_INFO(logger, message) \
-  { LOG4CXX_TRACE(logger, message); }
+  {                                    \
+    LOG4CXX_TRACE(logger, message);    \
+  }
 #define UMAA_LOG_WARN(logger, message) \
-  { LOG4CXX_TRACE(logger, message); }
+  {                                    \
+    LOG4CXX_TRACE(logger, message);    \
+  }
 #define UMAA_LOG_ERROR(logger, message) \
-  { LOG4CXX_TRACE(logger, message); }
+  {                                     \
+    LOG4CXX_TRACE(logger, message);     \
+  }
 
 #endif  // AEGIS_UMAA_PASSIVELOGMACROS_HPP_

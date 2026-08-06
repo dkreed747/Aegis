@@ -47,13 +47,17 @@ if(AEGIS_BUILD_TESTS)
       umaa/ConditionalSetAssembler_test.cpp
       umaa/GlobalPoseDecoder_test.cpp
       umaa/MissionComposer_test.cpp
+      umaa/ObjectivePool_test.cpp
+      umaa/ObjectiveTracker_test.cpp
+      umaa/RouteObjectiveHandler_test.cpp
       umaa/SASConfigDecoder_test.cpp
       umaa/SASStatusDecoder_test.cpp
       umaa/SpecializationRegistry_test.cpp
       umaa/SpeedDecoder_test.cpp
       umaa/UmaaTypeCatalog_test.cpp
       umaa/VelocityDecoder_test.cpp
-      umaa/WaterZoneHandler_test.cpp)
+      umaa/WaterZoneHandler_test.cpp
+      umaa/WaypointListAssembler_test.cpp)
 endif()
 
 if(AEGIS_BUILD_DDS_TESTS)

@@ -20,6 +20,9 @@
 #include "aegis/http/HttpServer.hpp"
 #include "aegis/state/StateStore.hpp"
 #include "aegis/umaa/MissionComposer.hpp"
+#include "aegis/umaa/ObjectivePool.hpp"
+#include "aegis/umaa/ObjectiveTracker.hpp"
+#include "aegis/umaa/RouteObjectiveHandler.hpp"
 #include "aegis/umaa/SpecializationRegistry.hpp"
 #include "aegis/umaa/UmaaTypeCatalog.hpp"
 #include "aegis/umaa/WaterZoneHandler.hpp"
@@ -164,11 +167,16 @@ int main(int argc, char** argv) {
       std::make_shared<aegis::umaa::SpecializationRegistry>(specializationContext,
                                                             config.specializations.autoSubscribe);
   // THE extension point: one more decodable specialization = one handler
-  // class + the registerHandler line below (+ a frontend registry entry).
+  // class + a registerHandler line below (+ a frontend registry entry).
   specializationRegistry->registerHandler(std::make_unique<aegis::umaa::WaterZoneHandler>());
+  specializationRegistry->registerHandler(std::make_unique<aegis::umaa::RouteObjectiveHandler>());
 
-  std::shared_ptr<aegis::umaa::MissionComposer> composer =
-      std::make_shared<aegis::umaa::MissionComposer>(specializationIndex.get());
+  std::shared_ptr<aegis::umaa::ObjectiveTracker> objectiveTracker = std::make_shared<aegis::umaa::ObjectiveTracker>();
+  std::shared_ptr<aegis::umaa::ObjectivePool> objectivePool =
+      std::make_shared<aegis::umaa::ObjectivePool>(specializationRegistry.get());
+
+  std::shared_ptr<aegis::umaa::MissionComposer> composer = std::make_shared<aegis::umaa::MissionComposer>(
+      specializationIndex.get(), objectiveTracker.get(), objectivePool.get());
 
   const aegis::core::flt64_t specializationStaleS = config.specializations.staleAfterS;
   dispatcher.setTickHandler([store, specializationRegistry, composer, specializationStaleS](uint64_t nowNs) {
@@ -187,6 +195,8 @@ int main(int argc, char** argv) {
   readerContext.healthRegistry = healthRegistry.get();
   readerContext.specializationRegistry = specializationRegistry.get();
   readerContext.missionComposer = composer.get();
+  readerContext.objectiveTracker = objectiveTracker.get();
+  readerContext.objectivePool = objectivePool.get();
 
   std::vector<std::unique_ptr<aegis::umaa::ITopicRuntime>> runtimes;
   for (const aegis::config::TopicSpec& spec : config.topics) {

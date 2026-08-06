@@ -11,7 +11,11 @@ TEST(UmaaTypeCatalogTest, KnowsExactlyTheCompiledTypes) {
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SEM::SASStatus::SASStatusReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::SEM::SASConfig::SASConfigReportType"));
   EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::MM::ConditionalReport::ConditionalReportType"));
-  EXPECT_FALSE(aegis::umaa::isSupportedTopicType("UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType"));
+  EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType"));
+  EXPECT_TRUE(aegis::umaa::isSupportedTopicType("UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement"));
+  // CTDStatus was explicitly dropped from the 2.0 scope; it stays the
+  // unsupported example until someone deliberately adds it.
+  EXPECT_FALSE(aegis::umaa::isSupportedTopicType("UMAA::SA::CTDStatus::CTDReportType"));
 }
 
 TEST(UmaaTypeCatalogTest, ShortensTypeNamesToTheLastComponent) {
@@ -26,8 +30,8 @@ TEST(UmaaTypeCatalogTest, ReturnsNullForAnUnsupportedTypeBeforeTouchingDds) {
   // GIVEN: a spec whose type is not compiled in, and a context with no
   // participant at all
   aegis::config::TopicSpec spec;
-  spec.id = "ObjectiveExecution";
-  spec.typeName = "UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType";
+  spec.id = "CTDStatus";
+  spec.typeName = "UMAA::SA::CTDStatus::CTDReportType";
   const aegis::umaa::ReaderContext context;
 
   // WHEN: a runtime is requested

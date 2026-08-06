@@ -83,7 +83,7 @@ done
 # The first 1 Hz SAS report can land after the first pose, so give the payload
 # a few extra polls rather than racing it.
 sasSeen=0
-for _ in $(seq 1 10); do
+for _ in $(seq 1 20); do
   if curl -sf --max-time 2 "${BASE}/vehicles/${VEHICLE}/snapshot" 2>/dev/null > "${WORK}/snap.json" \
      && grep -q '"state":"ACTIVE"' "${WORK}/snap.json"; then
     sasSeen=1
@@ -135,7 +135,7 @@ grep -q '"c":\[' "${WORK}/sse.txt" || fail "tick frames missing the c[] channel 
 
 echo "== the specialization spine decodes the sim's water zones"
 zonesSeen=0
-for _ in $(seq 1 10); do
+for _ in $(seq 1 20); do
   if curl -sf --max-time 2 "${BASE}/vehicles/${VEHICLE}/snapshot" 2>/dev/null > "${WORK}/zones.json" \
      && grep -q '"decoded":true' "${WORK}/zones.json" \
      && grep -q '"styleHint":"keepIn"' "${WORK}/zones.json" \
@@ -150,6 +150,22 @@ done
 [ "${zonesSeen}" -eq 1 ] || fail "decoded water-zone features never reached the snapshot"
 echo "   ok: OpArea Alpha (polygon, keep-in) + ellipse keep-out decoded"
 
+echo "== the objectives path joins pool, execution and route"
+objectiveSeen=0
+for _ in $(seq 1 20); do
+  if curl -sf --max-time 2 "${BASE}/vehicles/${VEHICLE}/snapshot" 2>/dev/null > "${WORK}/obj.json" \
+     && grep -q '"state":"EXECUTING"' "${WORK}/obj.json" \
+     && grep -q 'Survey Route Alpha' "${WORK}/obj.json" \
+     && grep -q '"type":"polyline"' "${WORK}/obj.json" \
+     && grep -q '"label":"WP5"' "${WORK}/obj.json"; then
+    objectiveSeen=1
+    break
+  fi
+  sleep 0.5
+done
+[ "${objectiveSeen}" -eq 1 ] || fail "the EXECUTING route objective never composed"
+echo "   ok: Survey Route Alpha EXECUTING with an ordered 5-waypoint route"
+
 echo "== channel history returns bucketed samples"
 curl -sf --max-time 5 "${BASE}/vehicles/${VEHICLE}/channels/history?ids=sog&points=100" \
   > "${WORK}/hist.json" || fail "channels/history request failed"
@@ -159,8 +175,10 @@ grep -q '"id":"sog"' "${WORK}/hist.json" || fail "history missing the requested 
 echo "== config declares the topic table"
 curl -sf --max-time 5 "${BASE}/config" > "${WORK}/config.json" || fail "config request failed"
 grep -q '"topics":\[' "${WORK}/config.json" || fail "config missing topics[]"
-grep -q '"supported":false' "${WORK}/config.json" \
-  || fail "config should mark not-yet-decoded topics unsupported"
+# Every 2.0-scope topic now has a compiled decoder; the supported flag itself
+# is the contract (a future unsupported entry must carry supported:false).
+grep -q '"supported":' "${WORK}/config.json" || fail "config topics missing the supported flag"
+grep -q '"registered":\[' "${WORK}/config.json" || fail "config missing specializations.registered"
 
 echo "== healthcheck flag agrees with the running server"
 "${BIN}/aegisd" --healthcheck --port "${PORT}" > /dev/null || fail "healthcheck said unhealthy"

@@ -197,8 +197,7 @@ TEST_F(SpecializationSpineDdsTest, DisposeSamplesKeepTheirKeyFields) {
 
   // THEN: the handler receives the key-only sample WITH its key intact --
   // every dispose-routed cleanup in the codebase depends on this
-  EXPECT_TRUE(aegis::test::waitFor([&]() { return sawDisposeKey.load(); }))
-      << "dispose sample lost its key fields";
+  EXPECT_TRUE(aegis::test::waitFor([&]() { return sawDisposeKey.load(); })) << "dispose sample lost its key fields";
   reader.stop();
 }
 
@@ -267,8 +266,7 @@ TEST_F(SpecializationSpineDdsTest, ConditionalPipelineComposesDecodedFeaturesEnd
   element.elementTimestamp(at(100));
   ::dds::topic::Topic<ConditionalElement> elementTopic(
       participant_->participant(), ::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElementTopic);
-  ::dds::pub::DataWriter<ConditionalElement> elementWriter(publisher, elementTopic,
-                                                           aegis::dds::compatibleWriterQos());
+  ::dds::pub::DataWriter<ConditionalElement> elementWriter(publisher, elementTopic, aegis::dds::compatibleWriterQos());
   elementWriter.write(element);
 
   ::UMAA::Common::LargeSetMetadata metadata;
@@ -311,10 +309,9 @@ TEST_F(SpecializationSpineDdsTest, RoutineAssemblyPathsPublishNoLogReports) {
   // GIVEN: a recorder watching the LogReport topic on this domain
   std::shared_ptr<aegis::health::TopicHealthRecorder> logHealth = std::make_shared<aegis::health::TopicHealthRecorder>(
       "LogReportWatch", ::UMAA::SO::LogReport::LogReportTypeTopic, "LogReportType", 1.0, 10.0);
-  aegis::dds::ListeningReader<LogReport> logReader(participant_->participant(), participant_->subscriber(),
-                                                   ::UMAA::SO::LogReport::LogReportTypeTopic, "LogReportWatch",
-                                                   aegis::dds::monitorReaderQos(), logHealth, clock_,
-                                                   dispatcher_.get(), nullptr);
+  aegis::dds::ListeningReader<LogReport> logReader(
+      participant_->participant(), participant_->subscriber(), ::UMAA::SO::LogReport::LogReportTypeTopic,
+      "LogReportWatch", aegis::dds::monitorReaderQos(), logHealth, clock_, dispatcher_.get(), nullptr);
   logReader.start();
   dispatcher_->start();
 

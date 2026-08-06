@@ -70,16 +70,19 @@ int main(int argc, char** argv) {
             << " Hz + SASStatus/SASConfig at 1 Hz on domain " << domainId << std::endl;
   std::cout << "  source: 7f3a1c02-9b4e-4d21-a0f5-1122334455aa" << std::endl;
 
-  int32_t ticksSinceSas = safeRate;
+  int32_t ticksSinceSlow = safeRate;
+  aegis::core::flt64_t elapsedSeconds = 0.0;
   while (g_running.load()) {
     poseWriter.write(simulator.step(deltaSeconds));
     speedWriter.write(simulator.speedReport());
     velocityWriter.write(simulator.velocityReport());
-    ++ticksSinceSas;
-    if (ticksSinceSas >= safeRate) {
+    elapsedSeconds += deltaSeconds;
+    ++ticksSinceSlow;
+    if (ticksSinceSlow >= safeRate) {
       sasStatusWriter.write(simulator.sasStatusReport());
       sasConfigWriter.write(simulator.sasConfigReport());
-      ticksSinceSas = 0;
+      scenario.publishExecutionTick(elapsedSeconds);
+      ticksSinceSlow = 0;
     }
     std::this_thread::sleep_for(period);
   }

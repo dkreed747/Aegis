@@ -48,8 +48,9 @@ std::optional<std::vector<ConditionalRef>> ConditionalSetAssembler::applyReport(
   if (result.status != ::arlcore::umaa::LargeSetStatus::VALID_SET) {
     return std::nullopt;
   }
-  const std::shared_ptr<const std::unordered_set<::UMAA::MM::Conditional::ConditionalType,
-                                                 ::arlcore::umaa::ElementHasher<::UMAA::MM::Conditional::ConditionalType>>>
+  const std::shared_ptr<
+      const std::unordered_set<::UMAA::MM::Conditional::ConditionalType,
+                               ::arlcore::umaa::ElementHasher<::UMAA::MM::Conditional::ConditionalType>>>
       elements = result.set.lock();
   if (elements == nullptr) {
     return std::nullopt;

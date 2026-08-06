@@ -14,9 +14,10 @@ std::optional<state::FeatureShape> decodeShape(const ::UMAA::MM::BaseType::Shape
       for (const ::UMAA::Common::Measurement::GeoPosition2D& point : polygon.referencePoints()) {
         out.points.push_back({point.geodeticLatitude(), point.geodeticLongitude()});
       }
-      out.lineKind = (polygon.lineKind() == ::UMAA::Common::Enumeration::LineSegmentEnumModule::LineSegmentEnumType::RHUMB)
-                         ? "RHUMB"
-                         : "GREAT_CIRCLE";
+      out.lineKind =
+          (polygon.lineKind() == ::UMAA::Common::Enumeration::LineSegmentEnumModule::LineSegmentEnumType::RHUMB)
+              ? "RHUMB"
+              : "GREAT_CIRCLE";
       return out;
     }
     case ::UMAA::MM::BaseType::ShapeVariantTypeEnum::ELLIPSEVARIANT_D: {

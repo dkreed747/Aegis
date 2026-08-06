@@ -49,16 +49,22 @@ aegis_add_library(ingest
     src/umaa/ElevationDecoder.cpp
     src/umaa/GlobalPoseDecoder.cpp
     src/umaa/MissionComposer.cpp
+    src/umaa/ObjectiveExecutionDecoder.cpp
+    src/umaa/ObjectivePool.cpp
+    src/umaa/ObjectiveTracker.cpp
+    src/umaa/RouteObjectiveHandler.cpp
     src/umaa/SASConfigDecoder.cpp
     src/umaa/SASStatusDecoder.cpp
     src/umaa/ShapeDecoder.cpp
     src/umaa/SpecializationIndex.cpp
     src/umaa/SpecializationRegistry.cpp
     src/umaa/SpeedDecoder.cpp
+    src/umaa/TaskStateTable.cpp
     src/umaa/UmaaIdentity.cpp
     src/umaa/UmaaTypeCatalog.cpp
     src/umaa/VelocityDecoder.cpp
     src/umaa/WaterZoneHandler.cpp
+    src/umaa/WaypointListAssembler.cpp
   PUBLIC_DEPS
     aegis::model
     aegis::config

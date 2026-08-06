@@ -33,8 +33,7 @@ class ConditionalReportRuntime : public ITopicRuntime {
   std::shared_ptr<health::TopicHealthRecorder> elementHealth_;
   std::shared_ptr<ConditionalSetAssembler> assembler_;
   std::unique_ptr<dds::ListeningReader<::UMAA::MM::ConditionalReport::ConditionalReportType>> reportReader_;
-  std::unique_ptr<
-      dds::ListeningReader<::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElement>>
+  std::unique_ptr<dds::ListeningReader<::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElement>>
       elementReader_;
 };
 

@@ -2,7 +2,9 @@
 
 #include <utility>
 
+#include "UMAA/MM/BaseType/TaskPlanType.hpp"
 #include "UMAA/MM/ConditionalReport/ConditionalReportType.hpp"
+#include "UMAA/MM/ObjectiveExecutionStatus/ObjectiveExecutionReportType.hpp"
 #include "UMAA/SA/GlobalPoseStatus/GlobalPoseReportType.hpp"
 #include "UMAA/SA/SpeedStatus/SpeedReportType.hpp"
 #include "UMAA/SA/VelocityStatus/VelocityReportType.hpp"
@@ -12,6 +14,8 @@
 #include "aegis/dds/QosCatalog.hpp"
 #include "aegis/umaa/ConditionalReportRuntime.hpp"
 #include "aegis/umaa/GlobalPoseDecoder.hpp"
+#include "aegis/umaa/ObjectiveExecutionDecoder.hpp"
+#include "aegis/umaa/ObjectivePool.hpp"
 #include "aegis/umaa/SASConfigDecoder.hpp"
 #include "aegis/umaa/SASStatusDecoder.hpp"
 #include "aegis/umaa/SpeedDecoder.hpp"
@@ -45,13 +49,41 @@ class SimpleTopicRuntime : public ITopicRuntime {
   dds::ListeningReader<DataType> reader_;
 };
 
+//! Like SimpleTopicRuntime but with an arbitrary handler -- for topics whose
+//! samples feed mission-side machinery (tracker, pool) rather than the state
+//! sink directly.
+template <class DataType>
+class CallbackTopicRuntime : public ITopicRuntime {
+ public:
+  using Handler = std::function<void(const DataType&, const core::SampleMeta&)>;
+
+  CallbackTopicRuntime(const config::TopicSpec& spec, const std::string& topicName, const ReaderContext& context,
+                       Handler handler)
+      : health_(std::make_shared<health::TopicHealthRecorder>(spec.id, topicName, shortTypeName(spec.typeName),
+                                                              spec.staleAfterS, spec.deadAfterS)),
+        reader_(context.participant->participant(), context.participant->subscriber(), topicName, spec.id,
+                spec.lateJoin ? dds::lateJoinReaderQos() : dds::monitorReaderQos(), health_, context.clock,
+                context.dispatcher, std::move(handler)) {
+    context.healthRegistry->add(health_);
+  }
+
+  void start() override { reader_.start(); }
+  void stop() override { reader_.stop(); }
+
+ private:
+  std::shared_ptr<health::TopicHealthRecorder> health_;
+  dds::ListeningReader<DataType> reader_;
+};
+
 bool isSupportedTopicType(const std::string& typeName) {
   return (typeName == ::UMAA::SA::GlobalPoseStatus::GlobalPoseReportTypeTopic) ||
          (typeName == ::UMAA::SA::SpeedStatus::SpeedReportTypeTopic) ||
          (typeName == ::UMAA::SA::VelocityStatus::VelocityReportTypeTopic) ||
          (typeName == ::UMAA::SEM::SASStatus::SASStatusReportTypeTopic) ||
          (typeName == ::UMAA::SEM::SASConfig::SASConfigReportTypeTopic) ||
-         (typeName == ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic);
+         (typeName == ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic) ||
+         (typeName == ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportTypeTopic) ||
+         (typeName == ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElementTopic);
 }
 
 std::string shortTypeName(const std::string& typeName) {
@@ -85,6 +117,24 @@ std::unique_ptr<ITopicRuntime> createTopicRuntime(const config::TopicSpec& spec,
   }
   if (spec.typeName == ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic) {
     return std::make_unique<ConditionalReportRuntime>(spec, context);
+  }
+  if (spec.typeName == ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportTypeTopic) {
+    ObjectiveTracker* tracker = context.objectiveTracker;
+    return std::make_unique<CallbackTopicRuntime<::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType>>(
+        spec, ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportTypeTopic, context,
+        [tracker, decoder = ObjectiveExecutionDecoder()](
+            const ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType& sample,
+            const core::SampleMeta& meta) { decoder(sample, meta, tracker); });
+  }
+  if (spec.typeName == ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElementTopic) {
+    ObjectivePool* pool = context.objectivePool;
+    return std::make_unique<CallbackTopicRuntime<::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement>>(
+        spec, ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElementTopic, context,
+        [pool](const ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement& element, const core::SampleMeta& meta) {
+          if (pool != nullptr) {
+            pool->onSample(element, meta);
+          }
+        });
   }
   return nullptr;
 }

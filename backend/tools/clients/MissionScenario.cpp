@@ -31,8 +31,7 @@ static ::UMAA::MM::BaseType::ShapeVariantType makePolygonShape(
   return shape;
 }
 
-static ::UMAA::MM::BaseType::ShapeVariantType makeEllipseShape(aegis::core::flt64_t latDeg,
-                                                               aegis::core::flt64_t lonDeg,
+static ::UMAA::MM::BaseType::ShapeVariantType makeEllipseShape(aegis::core::flt64_t latDeg, aegis::core::flt64_t lonDeg,
                                                                aegis::core::flt64_t directionDeg,
                                                                aegis::core::flt64_t semiMajorM,
                                                                aegis::core::flt64_t semiMinorM) {
@@ -84,7 +83,23 @@ MissionScenario::MissionScenario(const ::dds::domain::DomainParticipant& partici
       zoneWriter_(publisher,
                   ::dds::topic::Topic<::UMAA::MM::Conditional::WaterZoneConditionalType>(
                       participant, ::UMAA::MM::Conditional::WaterZoneConditionalTypeTopic),
-                  dds::compatibleWriterQos()) {}
+                  dds::compatibleWriterQos()),
+      objectiveElementWriter_(publisher,
+                              ::dds::topic::Topic<::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement>(
+                                  participant, ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElementTopic),
+                              dds::compatibleWriterQos()),
+      routeWriter_(publisher,
+                   ::dds::topic::Topic<::UMAA::MM::BaseType::RouteObjectiveType>(
+                       participant, ::UMAA::MM::BaseType::RouteObjectiveTypeTopic),
+                   dds::compatibleWriterQos()),
+      waypointWriter_(publisher,
+                      ::dds::topic::Topic<::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement>(
+                          participant, ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElementTopic),
+                      dds::compatibleWriterQos()),
+      executionWriter_(publisher,
+                       ::dds::topic::Topic<::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType>(
+                           participant, ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportTypeTopic),
+                       dds::compatibleWriterQos()) {}
 
 std::array<uint8_t, 16> MissionScenario::deriveGuid(uint8_t salt) const {
   std::array<uint8_t, 16> guid = vehicleId_;
@@ -175,6 +190,115 @@ void MissionScenario::publishScenario() {
   source.parentID(vehicleId_);
   report.source(source);
   reportWriter_.write(report);
+
+  startEpochNs_ = (static_cast<int64_t>(stamp.seconds()) * 1000000000LL) + stamp.nanoseconds();
+  publishRoute(stamp);
+}
+
+void MissionScenario::publishRoute(const ::UMAA::Common::Measurement::DateTime& stamp) {
+  const std::array<uint8_t, 16> routeSpecId = deriveGuid(0xD7U);
+  const std::array<uint8_t, 16> objectiveId = deriveGuid(0xE9U);
+  const std::array<uint8_t, 16> planSetId = deriveGuid(0xB3U);
+  const std::array<uint8_t, 16> planElementId = deriveGuid(0xC5U);
+  const std::array<uint8_t, 16> listId = deriveGuid(0xF0U);
+
+  // The objective pool element: name + the specializationTopic STRING that
+  // makes the console discover the RouteObjective readers at runtime.
+  ::UMAA::MM::BaseType::ObjectiveType objective;
+  objective.approvalRequired(false);
+  objective.name("Survey Route Alpha");
+  objective.objectiveDescription("Synthetic survey legs around the op area");
+  objective.objectiveID(objectiveId);
+  objective.objectivePriority(100);
+  objective.specializationID(routeSpecId);
+  objective.specializationTimestamp(stamp);
+  objective.specializationTopic(::UMAA::MM::BaseType::RouteObjectiveTypeTopic);
+
+  ::UMAA::MM::BaseType::TaskPlanTypeObjectivesSetElement planElement;
+  planElement.element(objective);
+  planElement.setID(planSetId);
+  planElement.elementID(planElementId);
+  planElement.elementTimestamp(stamp);
+  objectiveElementWriter_.write(planElement);
+
+  // Five waypoints as a linked list: element order on the wire is shuffled
+  // on purpose -- order comes from nextElementID, never arrival.
+  const core::flt64_t lat = originLatitudeDeg_;
+  const core::flt64_t lon = originLongitudeDeg_;
+  const std::pair<core::flt64_t, core::flt64_t> positions[5] = {{lat + 0.0004, lon - 0.0028},
+                                                                {lat + 0.0016, lon - 0.0012},
+                                                                {lat + 0.0022, lon + 0.0010},
+                                                                {lat + 0.0014, lon + 0.0030},
+                                                                {lat - 0.0004, lon + 0.0040}};
+  std::array<std::array<uint8_t, 16>, 5> waypointElementIds;
+  for (uint8_t i = 0U; i < 5U; ++i) {
+    waypointElementIds[i] = deriveGuid(static_cast<uint8_t>(0x30U + i));
+  }
+  const int32_t writeOrder[5] = {2, 0, 4, 1, 3};
+  for (int32_t index : writeOrder) {
+    ::UMAA::MM::BaseType::WaypointType waypoint;
+    ::UMAA::Common::Measurement::GeoPosition2D position;
+    position.geodeticLatitude(positions[index].first);
+    position.geodeticLongitude(positions[index].second);
+    waypoint.position(position);
+    waypoint.name(std::string("WP") + std::to_string(index + 1));
+    waypoint.waypointID(deriveGuid(static_cast<uint8_t>(0x40U + index)));
+    ::UMAA::Common::Distance::DistanceRequirementType captureRadius;
+    captureRadius.distance(10.0);
+    waypoint.captureRadius(captureRadius);
+
+    ::UMAA::MM::BaseType::RouteObjectiveTypeWaypointsListElement element;
+    element.element(waypoint);
+    element.listID(listId);
+    element.elementID(waypointElementIds[static_cast<std::size_t>(index)]);
+    element.elementTimestamp(stamp);
+    if (index < 4) {
+      element.nextElementID(waypointElementIds[static_cast<std::size_t>(index) + 1U]);
+    }
+    waypointWriter_.write(element);
+  }
+
+  ::UMAA::Common::LargeListMetadata listMetadata;
+  listMetadata.listID(listId);
+  listMetadata.startingElementID(waypointElementIds[0]);
+  listMetadata.updateElementID(waypointElementIds[4]);
+  listMetadata.updateElementTimestamp(stamp);
+  listMetadata.size(5);
+
+  ::UMAA::MM::BaseType::RouteObjectiveType route;
+  route.routeDescription("Five survey legs, northeast then south");
+  route.specializationReferenceID(routeSpecId);
+  route.specializationReferenceTimestamp(stamp);
+  route.waypointsListMetadata(listMetadata);
+  routeWriter_.write(route);
+}
+
+void MissionScenario::publishExecutionTick(core::flt64_t elapsedSeconds) {
+  ::UMAA::MM::ObjectiveExecutionStatus::ObjectiveExecutionReportType report;
+  report.state(::UMAA::Common::MaritimeEnumeration::TaskStateEnumModule::TaskStateEnumType::EXECUTING);
+  const int32_t leg = 1 + (static_cast<int32_t>(elapsedSeconds) / 36) % 5;
+  report.feedback("Leg " + std::to_string(leg) + " of 5");
+  if (startEpochNs_ > 0) {
+    ::UMAA::Common::Measurement::DateTime start;
+    start.seconds(startEpochNs_ / 1000000000LL);
+    start.nanoseconds(static_cast<int32_t>(startEpochNs_ % 1000000000LL));
+    report.startTime(start);
+    // The sim's circle repeats every 180 s; call that one "objective pass"
+    // so the ETA (and the derived progress bar) stay meaningful.
+    ::UMAA::Common::Measurement::DateTime end;
+    end.seconds((startEpochNs_ / 1000000000LL) + 180LL);
+    end.nanoseconds(0);
+    report.endTime(end);
+  }
+  report.timeStamp(scenarioTimestamp());
+  report.missionID(deriveGuid(0xAAU));
+  report.objectiveID(deriveGuid(0xE9U));
+  report.taskID(deriveGuid(0xABU));
+  ::UMAA::Common::IdentifierType source;
+  source.id(deriveGuid(0xA1U));
+  source.parentID(vehicleId_);
+  report.source(source);
+  executionWriter_.write(report);
 }
 
 }  // namespace aegis::tools
