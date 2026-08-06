@@ -4,7 +4,7 @@ import type { StoreState } from '@/store';
 import type { ThemeName } from '@/theme/themes';
 
 export type ConsoleMode = 'live' | 'replay';
-export type PopoverId = 'veh';
+export type PopoverId = 'veh' | 'health';
 
 export interface ToastState {
   id: number;
@@ -28,6 +28,8 @@ export interface UiSlice {
   toggleDrawer: () => void;
   modOpen: Record<string, boolean>;
   toggleModule: (key: string, defaultOpen: boolean) => void;
+  selectedZone: string | null;
+  setSelectedZone: (id: string | null) => void;
 }
 
 let nextToastId = 1;
@@ -60,4 +62,7 @@ export const createUiSlice: StateCreator<
     set((state) => ({
       modOpen: { ...state.modOpen, [key]: !(state.modOpen[key] ?? defaultOpen) },
     })),
+  selectedZone: null,
+  setSelectedZone: (selectedZone) =>
+    set((state) => (state.selectedZone === selectedZone ? state : { selectedZone })),
 });

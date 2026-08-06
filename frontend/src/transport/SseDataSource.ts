@@ -6,6 +6,7 @@ import type {
   HistoryDoc,
   HistoryQuery,
   SnapshotDoc,
+  StateEventDoc,
   TickEvent,
   VehiclesDoc,
 } from '@/transport/wire';
@@ -40,6 +41,9 @@ export class SseDataSource implements DataSource {
     });
     source.addEventListener('tick', (e) => {
       this.emitter.emit('tick', JSON.parse((e as MessageEvent<string>).data) as TickEvent);
+    });
+    source.addEventListener('state', (e) => {
+      this.emitter.emit('state', JSON.parse((e as MessageEvent<string>).data) as StateEventDoc);
     });
     source.addEventListener('health', (e) => {
       this.emitter.emit('health', JSON.parse((e as MessageEvent<string>).data) as HealthEvent);

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { computeGraticuleFrame } from '@/components/map/layers/graticule';
 import type { MapLibreMap } from '@/components/map/MapLibreMap';
 import styles from '@/components/map/SvgOverlay.module.css';
+import { ZoneLabel } from '@/components/map/ZoneLabel';
 import { fromEnu, toEnu } from '@/geo/enu';
 import { gridStepMeters } from '@/lib/gridStep';
 import { breadcrumbs } from '@/telemetry/breadcrumb';
@@ -120,6 +121,7 @@ export function SvgOverlay({ map, bus = telemetryBus, crumbs = breadcrumbs }: Sv
   return (
     <svg className={styles.overlay} data-testid="map-svg-overlay">
       <g ref={labelsRef} className={styles.gridLabels} />
+      <ZoneLabel map={map} />
       <g ref={ownshipRef} display="none">
         <path d={OWNSHIP_PATH} className={styles.ownshipBody} />
         <circle r={OWNSHIP_RING_RADIUS_PX} className={styles.ownshipRing} />

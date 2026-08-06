@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { CursorPill } from '@/components/map/CursorPill';
 import { installBreadcrumbLayer, updateBreadcrumbLayer } from '@/components/map/layers/breadcrumb';
+import { installFeaturesLayer, updateFeaturesLayer } from '@/components/map/layers/features';
 import {
   buildGraticuleGeoJson,
   clearGraticuleLayer,
@@ -34,6 +35,8 @@ export function MapView({ bus = telemetryBus, crumbs = breadcrumbs }: MapViewPro
   const fittedRef = useRef(false);
   const theme = useStore((state) => state.theme);
   const selectedVehicleId = useStore((state) => state.selectedVehicleId);
+  const features = useStore((state) => state.features);
+  const selectedZone = useStore((state) => state.selectedZone);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -48,6 +51,7 @@ export function MapView({ bus = telemetryBus, crumbs = breadcrumbs }: MapViewPro
       }
       const tokens = LAYER_TOKENS[useStore.getState().theme];
       installGraticuleLayer(created, tokens);
+      installFeaturesLayer(created);
       installBreadcrumbLayer(created, tokens);
       setMap(created);
     });
@@ -61,6 +65,12 @@ export function MapView({ bus = telemetryBus, crumbs = breadcrumbs }: MapViewPro
   useEffect(() => {
     map?.applyTheme(LAYER_TOKENS[theme]);
   }, [map, theme]);
+
+  useEffect(() => {
+    if (map !== null) {
+      updateFeaturesLayer(map, features, selectedZone, LAYER_TOKENS[theme]);
+    }
+  }, [map, features, selectedZone, theme]);
 
   useEffect(() => {
     fittedRef.current = false;

@@ -1,0 +1,72 @@
+.empty {
+  font-size: 11.5px;
+  color: var(--faint);
+  padding: 4px 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.title {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.status {
+  font-size: 10px;
+}
+
+.track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--btn);
+  margin: 8px 0 6px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--green);
+}
+
+.metaRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.waypoints {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wpRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.wpId {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 32px;
+}
+
+.wpPos {
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}

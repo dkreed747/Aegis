@@ -4,6 +4,7 @@ import type {
   HistoryDoc,
   HistoryQuery,
   SnapshotDoc,
+  StateEventDoc,
   TickEvent,
   VehiclesDoc,
 } from '@/transport/wire';
@@ -16,6 +17,7 @@ export interface DataSourceEvents extends Record<string, unknown> {
   open: undefined;
   hello: unknown;
   tick: TickEvent;
+  state: StateEventDoc;
   health: HealthEvent;
   error: undefined;
   transport: TransportNotice;

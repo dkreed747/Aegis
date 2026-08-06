@@ -62,6 +62,9 @@ export class TransportController {
         this.resetWatchdog();
         this.dispatch('TICK');
       }),
+      this.source.on('state', (doc) => {
+        this.store.getState().applyStateEvent(doc);
+      }),
       this.source.on('health', (event) => {
         this.store.getState().setHealth(event.health);
       }),
@@ -124,7 +127,10 @@ export class TransportController {
       this.bus.clear();
       this.crumbs.clear();
       this.hello = null;
-      this.store.getState().clearSession();
+      const state = this.store.getState();
+      state.clearSession();
+      state.clearMission();
+      state.setSelectedZone(null);
     }
   }
 
@@ -165,6 +171,15 @@ export class TransportController {
       if (snapshot.health !== undefined) {
         this.store.getState().setHealth(snapshot.health);
       }
+      this.store.getState().applySnapshotState(
+        {
+          objective: snapshot.objective ?? null,
+          objectives: snapshot.objectives ?? [],
+          features: snapshot.features ?? [],
+          payloads: snapshot.payloads ?? [],
+        },
+        snapshot.stateSeq ?? null,
+      );
     } catch {
       // Snapshot refetch retries on the next hello; the live stream keeps flowing regardless.
     }

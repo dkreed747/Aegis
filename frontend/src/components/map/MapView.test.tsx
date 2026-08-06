@@ -54,11 +54,20 @@ describe('MapView', () => {
     expect(live.keyboardRotationDisabled).toBe(true);
     expect(live.touchRotationDisabled).toBe(true);
 
-    // THEN: graticule and breadcrumb sources/layers are installed once
+    // THEN: graticule, mission-feature and breadcrumb sources/layers are installed once,
+    // with feature layers under the breadcrumb per the design z-order
     expect(live.getSource('graticule')).toBeDefined();
+    expect(live.getSource('features')).toBeDefined();
     expect(live.getSource('breadcrumb')).toBeDefined();
     const layerIds = live.layers.map((layer: MockLayerSpec) => layer.id);
-    expect(layerIds).toEqual(['graticule-lines', 'breadcrumb-line']);
+    expect(layerIds).toEqual([
+      'graticule-lines',
+      'features-fill',
+      'features-line-solid',
+      'features-line-dashed',
+      'features-point',
+      'breadcrumb-line',
+    ]);
     expect(live.getLayer('breadcrumb-line')?.paint?.['line-color']).toBe('#58a6ff');
     expect(live.getLayer('breadcrumb-line')?.paint?.['line-width']).toBe(2);
     expect(live.getLayer('breadcrumb-line')?.layout?.['line-cap']).toBe('round');

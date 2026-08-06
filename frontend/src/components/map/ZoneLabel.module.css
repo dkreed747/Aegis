@@ -1,0 +1,20 @@
+.label {
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+.keepIn {
+  fill: var(--green);
+}
+
+.keepOut {
+  fill: var(--red);
+}
+
+.neutral {
+  fill: var(--muted);
+}

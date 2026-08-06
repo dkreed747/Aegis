@@ -1,5 +1,10 @@
 import { Map as MaplibreGlMap } from 'maplibre-gl';
-import type { GeoJSONSource, MapMouseEvent, StyleSpecification } from 'maplibre-gl';
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  MapMouseEvent,
+  StyleSpecification,
+} from 'maplibre-gl';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -134,6 +139,58 @@ export class MapLibreMap {
       source: sourceId,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': paint.color, 'line-width': paint.widthPx },
+    });
+  }
+
+  // Data-driven layers read color/fillOpacity/lineWidth/dashed from feature properties,
+  // so restyling (theme, selection) is a setData away — no paint mutation needed.
+  addDataDrivenFillLayer(id: string, sourceId: string): void {
+    const color: ExpressionSpecification = ['get', 'color'];
+    const opacity: ExpressionSpecification = ['get', 'fillOpacity'];
+    this.map.addLayer({
+      id,
+      type: 'fill',
+      source: sourceId,
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: { 'fill-color': color, 'fill-opacity': opacity },
+    });
+  }
+
+  addDataDrivenLineLayer(id: string, sourceId: string, dashArray?: number[]): void {
+    const color: ExpressionSpecification = ['get', 'color'];
+    const width: ExpressionSpecification = ['get', 'lineWidth'];
+    const dashed: ExpressionSpecification = [
+      '==',
+      ['get', 'dashed'],
+      dashArray === undefined ? 0 : 1,
+    ];
+    this.map.addLayer({
+      id,
+      type: 'line',
+      source: sourceId,
+      filter: ['all', ['!=', ['geometry-type'], 'Point'], dashed],
+      layout: { 'line-cap': dashArray === undefined ? 'round' : 'butt', 'line-join': 'round' },
+      paint:
+        dashArray === undefined
+          ? { 'line-color': color, 'line-width': width }
+          : { 'line-color': color, 'line-width': width, 'line-dasharray': dashArray },
+    });
+  }
+
+  addDataDrivenCircleLayer(id: string, sourceId: string, radiusPx: number): void {
+    const color: ExpressionSpecification = ['get', 'color'];
+    const width: ExpressionSpecification = ['get', 'lineWidth'];
+    this.map.addLayer({
+      id,
+      type: 'circle',
+      source: sourceId,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': radiusPx,
+        'circle-opacity': 0,
+        'circle-stroke-color': color,
+        'circle-stroke-width': width,
+      },
     });
   }
 

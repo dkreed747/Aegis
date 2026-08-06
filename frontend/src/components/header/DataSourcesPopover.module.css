@@ -1,0 +1,93 @@
+.popover {
+  top: 40px;
+  right: 134px;
+  width: 320px;
+  padding: 8px 0 6px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 12px 8px;
+}
+
+.title {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.rows {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+}
+
+.unconfigured {
+  opacity: 0.55;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dotGreen {
+  background: var(--green);
+}
+
+.dotRed {
+  background: var(--red);
+}
+
+.topic {
+  flex: 1;
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.age {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ageStale {
+  color: var(--red);
+}
+
+.ageNever {
+  font-size: 11px;
+  color: var(--red);
+}
+
+.notDecoded {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.emptyRow {
+  padding: 4px 12px;
+  font-size: 11.5px;
+  color: var(--faint);
+}

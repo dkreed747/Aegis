@@ -1,5 +1,6 @@
 import { CaretDown } from '@/components/common/Icon';
 import styles from '@/components/header/DataSourcesBadge.module.css';
+import { DataSourcesPopover } from '@/components/header/DataSourcesPopover';
 import { useStore } from '@/store';
 
 function dotClass(fresh: number, total: number): string {
@@ -14,19 +15,32 @@ function dotClass(fresh: number, total: number): string {
 
 export function DataSourcesBadge() {
   const health = useStore((state) => state.health);
+  const popover = useStore((state) => state.popover);
+  const setPopover = useStore((state) => state.setPopover);
   const fresh = health?.fresh ?? 0;
   const total = health?.total ?? 0;
+  const open = popover === 'health';
 
-  // Popover arrives with FE-3; the badge is display-only until then.
   return (
-    <button type="button" className={styles.badge} aria-label="Data sources">
-      <span className={`${styles.dot} ${dotClass(fresh, total)}`} />
-      <span className={styles.count}>
-        {health === null ? '— / — sources' : `${fresh} / ${total} sources`}
-      </span>
-      <span className={styles.caret}>
-        <CaretDown size={10} />
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        data-pop="health"
+        className={styles.badge}
+        aria-label="Data sources"
+        onClick={() => {
+          setPopover(open ? null : 'health');
+        }}
+      >
+        <span className={`${styles.dot ?? ''} ${dotClass(fresh, total)}`} />
+        <span className={styles.count}>
+          {health === null ? '— / — sources' : `${String(fresh)} / ${String(total)} sources`}
+        </span>
+        <span className={styles.caret}>
+          <CaretDown size={10} />
+        </span>
+      </button>
+      {open && <DataSourcesPopover />}
+    </>
   );
 }

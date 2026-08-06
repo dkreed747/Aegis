@@ -1,3 +1,5 @@
+import type { Elevation } from '@/lib/format';
+
 export interface ConfigChannel {
   i: number;
   id: string;
@@ -14,10 +16,27 @@ export interface ConfigCapabilities {
   maxSessions: number;
 }
 
+export interface ConfigTopicRow {
+  id: string;
+  topic: string;
+  type: string;
+  staleAfterS: number;
+  lateJoin: boolean;
+  configured: boolean;
+  supported: boolean;
+}
+
+export interface ConfigSpecializations {
+  registered: string[];
+  seen: string[];
+}
+
 export interface ConfigDoc {
   v: number;
   capabilities: ConfigCapabilities;
   channels: ConfigChannel[];
+  topics?: ConfigTopicRow[];
+  specializations?: ConfigSpecializations;
 }
 
 export type VehicleStatus = 'ACTIVE' | 'STALE' | 'OFFLINE';
@@ -52,11 +71,14 @@ export interface PoseDoc {
 export interface HealthTopicRow {
   id: string;
   topic?: string;
+  type?: string;
+  configured?: boolean;
   liveness?: string;
   stale?: boolean;
   ageMs?: number;
   writers?: number;
   aliveWriters?: number;
+  discoveredWriters?: number;
   samples?: number;
   lost?: number;
 }
@@ -67,15 +89,104 @@ export interface HealthDoc {
   topics: HealthTopicRow[];
 }
 
+export type LatLonPair = [number, number];
+
+export interface PolygonShape {
+  type: 'polygon';
+  points: LatLonPair[];
+  lineKind?: string;
+}
+
+export interface PolylineShape {
+  type: 'polyline';
+  points: LatLonPair[];
+}
+
+export interface EllipseShape {
+  type: 'ellipse';
+  center: LatLonPair;
+  directionDeg: number;
+  semiMajorM: number;
+  semiMinorM: number;
+}
+
+export interface PointShape {
+  type: 'point';
+  position: LatLonPair;
+  label?: string;
+  radiusM?: number;
+}
+
+export type FeatureShape = PolygonShape | PolylineShape | EllipseShape | PointShape;
+
+export interface WireFeature {
+  id: string;
+  kindId: string;
+  specializationTopic: string;
+  label: string;
+  styleHint: string;
+  decoded: boolean;
+  shapes: FeatureShape[];
+  ceiling?: Elevation;
+  floor?: Elevation;
+  details?: [string, string][];
+}
+
+export interface WirePayload {
+  id: string;
+  name?: string;
+  state: string;
+  autoOffMode?: string;
+  ageMs?: number;
+}
+
+export interface WireObjective {
+  missionId: string;
+  objectiveId: string;
+  taskId: string;
+  state: string;
+  name?: string;
+  feedback: string;
+  startMs?: number;
+  endMs?: number;
+  specializationTopic?: string;
+  featureId?: string;
+  ageMs: number;
+}
+
+export interface MissionStateContent {
+  objective: WireObjective | null;
+  objectives: WireObjective[];
+  features: WireFeature[];
+  payloads: WirePayload[];
+}
+
+export interface StateEventDoc {
+  v: number;
+  tMs?: number;
+  seq?: number;
+  stateSeq: number;
+  vehicle?: { id: string; name?: string };
+  objective?: WireObjective | null;
+  objectives?: WireObjective[];
+  features?: WireFeature[];
+  payloads?: WirePayload[];
+}
+
 export interface SnapshotDoc {
   v: number;
   tMs?: number;
   serverMs?: number;
   seq?: number;
   snapshotSeq?: number;
+  stateSeq?: number;
   vehicle: { id: string; name: string };
   pose?: PoseDoc | null;
   health?: HealthDoc;
+  objective?: WireObjective | null;
+  objectives?: WireObjective[];
+  features?: WireFeature[];
+  payloads?: WirePayload[];
 }
 
 export interface HelloRaw {

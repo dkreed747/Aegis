@@ -7,6 +7,7 @@ import { useTelemetry } from '@/telemetry/TelemetryBus';
 export function ModuleCard({ def }: { def: ModuleDef }) {
   const modOpen = useStore((state) => state.modOpen);
   const toggleModule = useStore((state) => state.toggleModule);
+  useStore((state) => state.stateSeq);
   useTelemetry();
 
   const open = modOpen[def.key] ?? def.defaultOpen;

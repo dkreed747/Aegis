@@ -1,0 +1,62 @@
+.empty {
+  font-size: 11.5px;
+  color: var(--faint);
+  padding: 4px 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.name {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.status {
+  font-size: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin-top: 6px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.k {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.v {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
