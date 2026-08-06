@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# Aegis mission console: the aegisd daemon plus (later) the built web console,
-# in one image serving one port.
+# Aegis mission console: the aegisd daemon plus the built web console, in one
+# image serving one port.
 #
-#   backend-build  umaa-cyclone-cpp -> /opt/aegis
+#   frontend-build node:22-slim     -> /src/frontend/dist (with .gz siblings)
+#   backend-build  umaa-cyclone-cpp -> /opt/aegis (installs dist as web root)
 #   runtime        ubi10-minimal    -> /opt/aegis + its .so closure, non-root
 #
 # Docker is NOT available in the dev container, so this file is never built
@@ -20,7 +21,19 @@ ARG BASE_IMAGE=gitlab.bongo-barley.ts.net:5050/poseidon/utility/development-cont
 ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi10/ubi-minimal:latest
 
 # ============================================================================
-# Stage 1: backend
+# Stage 1: frontend
+# ============================================================================
+FROM node:22-slim AS frontend-build
+WORKDIR /src/frontend
+
+# Lockfile first so source edits do not re-run npm ci.
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# ============================================================================
+# Stage 2: backend
 # ============================================================================
 FROM ${BASE_IMAGE} AS backend-build
 USER root
@@ -35,11 +48,13 @@ COPY umaa-cpp/     umaa-cpp/
 COPY config/       config/
 COPY backend/      backend/
 COPY ci/scripts/   ci/scripts/
+COPY --from=frontend-build /src/frontend/dist /src/frontend/dist
 
 RUN cmake --preset amd64-release \
         -DCMAKE_INSTALL_PREFIX=/opt/aegis \
         -DAEGIS_BUILD_TESTS=OFF \
         -DAEGIS_BUILD_DDS_TESTS=OFF \
+        -DAEGIS_WEB_DIST=/src/frontend/dist \
     && cmake --build --preset amd64-release \
     && cmake --install build \
     && ci/scripts/collect-runtime-libs.sh /opt/aegis/bin/aegisd /opt/aegis/lib64 \

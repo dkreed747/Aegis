@@ -180,6 +180,16 @@ grep -q '"topics":\[' "${WORK}/config.json" || fail "config missing topics[]"
 grep -q '"supported":' "${WORK}/config.json" || fail "config topics missing the supported flag"
 grep -q '"registered":\[' "${WORK}/config.json" || fail "config missing specializations.registered"
 
+if [ -n "${AEGIS_WEB_ROOT:-}" ] && [ -f "${AEGIS_WEB_ROOT}/index.html" ]; then
+  echo "== the SPA serves from the daemon, deep links included"
+  curl -sf --max-time 5 "http://127.0.0.1:${PORT}/" | grep -qi "<title>Aegis" \
+    || fail "index.html did not serve from the web root"
+  # A client-side route must fall back to index.html, not 404.
+  curl -sf --max-time 5 "http://127.0.0.1:${PORT}/some/client/route" | grep -qi "<title>Aegis" \
+    || fail "deep link did not fall back to the SPA"
+  echo "   ok: SPA + deep-link fallback"
+fi
+
 echo "== healthcheck flag agrees with the running server"
 "${BIN}/aegisd" --healthcheck --port "${PORT}" > /dev/null || fail "healthcheck said unhealthy"
 echo "   ok"
