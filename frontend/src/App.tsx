@@ -1,50 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import styles from '@/App.module.css';
-import { Moon, Sun } from '@/components/common/Icon';
-import { fmtClockZ } from '@/lib/format';
+import { GlobalHotkeys } from '@/components/common/GlobalHotkeys';
+import { Toast } from '@/components/common/Toast';
+import { HeaderBar } from '@/components/header/HeaderBar';
+import { Rail } from '@/components/rail/Rail';
+import { RailToggle } from '@/components/rail/RailToggle';
+import { BottomBar } from '@/components/timeline/BottomBar';
 import { useStore } from '@/store';
-
-function UtcClock() {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => {
-      window.clearInterval(id);
-    };
-  }, []);
-
-  return <span className={styles.clock}>{fmtClockZ(nowMs)}</span>;
-}
+import { getTransportController } from '@/transport/TransportController';
 
 export default function App() {
   const theme = useStore((state) => state.theme);
-  const toggleTheme = useStore((state) => state.toggleTheme);
+  const railOpen = useStore((state) => state.railOpen);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    const controller = getTransportController();
+    controller.start();
+    return () => {
+      controller.stop();
+    };
+  }, []);
+
   return (
     <div className={styles.aegis}>
-      <header className={styles.header}>
-        <span className={styles.wordmark}>AEGIS</span>
-        <span className={styles.spacer} />
-        <button
-          type="button"
-          className={styles.themeToggle}
-          aria-label="Toggle theme"
-          onClick={toggleTheme}
-        >
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
-        <UtcClock />
-      </header>
-      <main className={styles.map} />
-      <footer className={styles.bottomBar} />
+      <HeaderBar />
+      <main className={styles.mapRegion}>
+        <RailToggle />
+        {railOpen && <Rail />}
+      </main>
+      <BottomBar />
+      <Toast />
+      <GlobalHotkeys />
     </div>
   );
 }

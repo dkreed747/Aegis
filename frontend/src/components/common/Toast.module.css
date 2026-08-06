@@ -1,0 +1,16 @@
+.toast {
+  position: fixed;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--text);
+  animation: toastIn 0.15s ease-out;
+  pointer-events: none;
+}

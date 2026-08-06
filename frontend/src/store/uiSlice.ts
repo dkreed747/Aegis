@@ -1,17 +1,63 @@
 import type { StateCreator } from 'zustand';
 
+import type { StoreState } from '@/store';
 import type { ThemeName } from '@/theme/themes';
+
+export type ConsoleMode = 'live' | 'replay';
+export type PopoverId = 'veh';
+
+export interface ToastState {
+  id: number;
+  text: string;
+}
 
 export interface UiSlice {
   theme: ThemeName;
   setTheme: (theme: ThemeName) => void;
   toggleTheme: () => void;
+  mode: ConsoleMode;
+  setMode: (mode: ConsoleMode) => void;
+  popover: PopoverId | null;
+  setPopover: (popover: PopoverId | null) => void;
+  toast: ToastState | null;
+  showToast: (text: string) => void;
+  clearToast: () => void;
+  railOpen: boolean;
+  toggleRail: () => void;
+  drawerOpen: boolean;
+  toggleDrawer: () => void;
+  modOpen: Record<string, boolean>;
+  toggleModule: (key: string, defaultOpen: boolean) => void;
 }
 
-export const createUiSlice: StateCreator<UiSlice, [['zustand/persist', unknown]], [], UiSlice> = (
-  set,
-) => ({
+let nextToastId = 1;
+
+export const createUiSlice: StateCreator<
+  StoreState,
+  [['zustand/persist', unknown]],
+  [],
+  UiSlice
+> = (set) => ({
   theme: 'dark',
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+  mode: 'live',
+  setMode: (mode) => set({ mode }),
+  popover: null,
+  setPopover: (popover) => set((state) => (state.popover === popover ? state : { popover })),
+  toast: null,
+  showToast: (text) => {
+    nextToastId += 1;
+    set({ toast: { id: nextToastId, text } });
+  },
+  clearToast: () => set({ toast: null }),
+  railOpen: true,
+  toggleRail: () => set((state) => ({ railOpen: !state.railOpen })),
+  drawerOpen: false,
+  toggleDrawer: () => set((state) => ({ drawerOpen: !state.drawerOpen })),
+  modOpen: {},
+  toggleModule: (key, defaultOpen) =>
+    set((state) => ({
+      modOpen: { ...state.modOpen, [key]: !(state.modOpen[key] ?? defaultOpen) },
+    })),
 });

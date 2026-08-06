@@ -1,0 +1,31 @@
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 14px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.value {
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.unit {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
+.stale {
+  color: var(--red);
+}

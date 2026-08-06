@@ -1,0 +1,28 @@
+.chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+.live {
+  color: var(--green);
+}
+
+.warn {
+  color: var(--amber);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.pulse {
+  animation: pulse 2s infinite;
+}

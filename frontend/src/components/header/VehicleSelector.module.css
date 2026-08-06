@@ -1,0 +1,82 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
+}
+
+.trigger:hover {
+  color: var(--text);
+}
+
+.popover {
+  top: 40px;
+  left: 74px;
+  width: 220px;
+  padding: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  background: transparent;
+  color: var(--text);
+}
+
+.row:hover {
+  background: var(--btn);
+}
+
+.rowSelected {
+  background: var(--btn);
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.name {
+  flex: 1;
+  text-align: left;
+}
+
+.status {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+.active {
+  color: var(--green);
+}
+
+.stale {
+  color: var(--amber);
+}
+
+.offline {
+  color: var(--faint);
+}
+
+.empty {
+  padding: 7px 9px;
+  font-size: 11.5px;
+  color: var(--faint);
+}

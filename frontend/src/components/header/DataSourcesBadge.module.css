@@ -1,0 +1,44 @@
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--btn);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge:hover {
+  background: var(--btn-hover);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dotGreen {
+  background: var(--green);
+}
+
+.dotAmber {
+  background: var(--amber);
+}
+
+.dotRed {
+  background: var(--red);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.caret {
+  color: var(--faint);
+  display: inline-flex;
+}
