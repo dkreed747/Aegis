@@ -1,6 +1,7 @@
 #include "aegis/umaa/ConditionalReportRuntime.hpp"
 
 #include <utility>
+#include <vector>
 
 #include "aegis/dds/QosCatalog.hpp"
 #include "aegis/umaa/UmaaIdentity.hpp"
@@ -33,42 +34,73 @@ ConditionalReportRuntime::ConditionalReportRuntime(const config::TopicSpec& spec
 
   // Element-before-report is the normal case under TRANSIENT_LOCAL, so the
   // element reader always late-joins regardless of the report's setting.
+  registry_ = context.specializationRegistry;
+  composer_ = context.missionComposer;
+
   std::shared_ptr<ConditionalSetAssembler> assembler = assembler_;
+  ConditionalReportRuntime* self = this;
   elementReader_ = std::make_unique<dds::ListeningReader<ElementType>>(
       context.participant->participant(), context.participant->subscriber(),
       ::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElementTopic, elementId,
       dds::lateJoinReaderQos(), elementHealth_, context.clock, context.dispatcher,
-      [assembler](const ElementType& element, const core::SampleMeta& meta) {
+      [assembler, self](const ElementType& element, const core::SampleMeta& meta) {
         if (meta.validData) {
           assembler->receiveElement(element);
         } else {
           assembler->disposeElement(element);
         }
+        // The element that just landed may be the one that completes a report
+        // we could not assemble earlier.
+        self->retryPendingReports();
       });
 
-  SpecializationRegistry* registry = context.specializationRegistry;
-  MissionComposer* composer = context.missionComposer;
   reportReader_ = std::make_unique<dds::ListeningReader<ReportType>>(
       context.participant->participant(), context.participant->subscriber(),
       ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic, spec.id, reportQos, reportHealth_, context.clock,
-      context.dispatcher, [assembler, registry, composer](const ReportType& report, const core::SampleMeta& meta) {
+      context.dispatcher, [self](const ReportType& report, const core::SampleMeta& meta) {
         if (!meta.validData) {
           return;
         }
-        std::optional<std::vector<ConditionalRef>> refs = assembler->applyReport(report);
-        if (!refs.has_value()) {
-          // Set not assembled yet (elements in flight): keep last-good.
-          return;
-        }
-        if (registry != nullptr) {
-          for (const ConditionalRef& ref : refs.value()) {
-            registry->requestSubscription(ref.specializationTopic);
-          }
-        }
-        if (composer != nullptr) {
-          composer->updateConditionals(vehicleFromSource(report.source()), std::move(refs.value()));
-        }
+        self->applyAndPublish(report);
       });
+}
+
+void ConditionalReportRuntime::applyAndPublish(const ReportType& report) {
+  const core::Guid setId = toGuid(report.conditionalsSetMetadata().setID());
+  std::optional<std::vector<ConditionalRef>> refs = assembler_->applyReport(report);
+  if (!refs.has_value()) {
+    // Set not assembled yet. Retain the report rather than drop it: a publisher
+    // that sends its conditionals once at startup never repeats them, so
+    // returning here used to lose the whole set permanently whenever the report
+    // won the race against its elements (aegis-#11).
+    pendingReports_[setId] = report;
+    return;
+  }
+  pendingReports_.erase(setId);
+  if (registry_ != nullptr) {
+    for (const ConditionalRef& ref : refs.value()) {
+      registry_->requestSubscription(ref.specializationTopic);
+    }
+  }
+  if (composer_ != nullptr) {
+    composer_->updateConditionals(vehicleFromSource(report.source()), std::move(refs.value()));
+  }
+}
+
+void ConditionalReportRuntime::retryPendingReports() {
+  if (pendingReports_.empty()) {
+    return;
+  }
+  // Copy first: applyAndPublish mutates pendingReports_, which would otherwise
+  // invalidate the iteration.
+  std::vector<ReportType> retryable;
+  retryable.reserve(pendingReports_.size());
+  for (const auto& entry : pendingReports_) {
+    retryable.push_back(entry.second);
+  }
+  for (const ReportType& report : retryable) {
+    applyAndPublish(report);
+  }
 }
 
 void ConditionalReportRuntime::start() {

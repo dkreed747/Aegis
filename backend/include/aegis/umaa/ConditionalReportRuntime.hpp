@@ -1,6 +1,7 @@
 #ifndef AEGIS_UMAA_CONDITIONALREPORTRUNTIME_HPP_
 #define AEGIS_UMAA_CONDITIONALREPORTRUNTIME_HPP_
 
+#include <map>
 #include <memory>
 #include <string>
 
@@ -29,9 +30,22 @@ class ConditionalReportRuntime : public ITopicRuntime {
   void stop() override;
 
  private:
+  //! \brief Assembles and publishes, or retains the report for a later retry.
+  void applyAndPublish(const ::UMAA::MM::ConditionalReport::ConditionalReportType& report);
+
+  //! \brief Re-attempts every report that arrived before its set elements.
+  void retryPendingReports();
+
   std::shared_ptr<health::TopicHealthRecorder> reportHealth_;
   std::shared_ptr<health::TopicHealthRecorder> elementHealth_;
   std::shared_ptr<ConditionalSetAssembler> assembler_;
+  SpecializationRegistry* registry_ = nullptr;
+  MissionComposer* composer_ = nullptr;
+  //! Reports whose sets were not assembled yet, keyed by setID. A single slot
+  //! would be wrong: one runtime serves every vehicle on the bus, so two
+  //! publishers in flight would clobber each other's pending report. Touched
+  //! only on the dispatch thread, the single thread draining both readers.
+  std::map<core::Guid, ::UMAA::MM::ConditionalReport::ConditionalReportType> pendingReports_;
   std::unique_ptr<dds::ListeningReader<::UMAA::MM::ConditionalReport::ConditionalReportType>> reportReader_;
   std::unique_ptr<dds::ListeningReader<::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElement>>
       elementReader_;

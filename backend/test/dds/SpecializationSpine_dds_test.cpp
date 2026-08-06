@@ -305,6 +305,116 @@ TEST_F(SpecializationSpineDdsTest, ConditionalPipelineComposesDecodedFeaturesEnd
   runtime_->stop();
 }
 
+//! The regression guard for aegis-#11. The runtime used to drop a report whose
+//! set was not assembled yet and never revisit it, so a publisher that emits its
+//! conditionals once at startup -- as aegis-vehicle-sim and any real mission
+//! service do -- lost the whole set whenever the report won the race against its
+//! elements. That was roughly one start in three, silently: the console came up
+//! with no zones drawn, which looks exactly like a mission with no constraints.
+//!
+//! The assembler itself was already correct and already tested
+//! (ConditionalSetAssemblerTest.LateElementCompletesTheSet). Only the wiring
+//! that calls it was missing, which is why unit coverage stayed green.
+TEST_F(SpecializationSpineDdsTest, ReportArrivingBeforeItsElementsStillComposes) {
+  // GIVEN: the full ConditionalReport runtime from the catalog
+  aegis::umaa::ReaderContext context;
+  context.participant = participant_.get();
+  context.dispatcher = dispatcher_.get();
+  context.clock = clock_;
+  context.sink = store_;
+  context.healthRegistry = healthRegistry_.get();
+  context.specializationRegistry = registry_.get();
+  context.missionComposer = composer_.get();
+  aegis::config::TopicSpec spec;
+  spec.id = "ConditionalReport";
+  spec.typeName = "UMAA::MM::ConditionalReport::ConditionalReportType";
+  spec.staleAfterS = 10.0;
+  spec.deadAfterS = 20.0;
+  spec.lateJoin = true;
+  runtime_ = aegis::umaa::createTopicRuntime(spec, context);
+  ASSERT_NE(runtime_, nullptr);
+  runtime_->start();
+  dispatcher_->start();
+
+  ::dds::pub::Publisher publisher(participant_->participant());
+
+  // WHEN: the REPORT is published and consumed first, with no elements yet
+  ::UMAA::Common::LargeSetMetadata metadata;
+  metadata.setID(guidWith(0x02U));
+  metadata.updateElementID(guidWith(0x20U));
+  metadata.updateElementTimestamp(at(200));
+  metadata.size(1);
+  ConditionalReport report;
+  report.conditionalsSetMetadata(metadata);
+  report.timeStamp(at(201));
+  ::UMAA::Common::IdentifierType source;
+  std::array<uint8_t, 16> serviceId = guidWith(0xa2U);
+  std::array<uint8_t, 16> vehicleId = guidWith(0x7eU);
+  source.id(serviceId);
+  source.parentID(vehicleId);
+  report.source(source);
+  ::dds::topic::Topic<ConditionalReport> reportTopic(participant_->participant(),
+                                                     ::UMAA::MM::ConditionalReport::ConditionalReportTypeTopic);
+  ::dds::pub::DataWriter<ConditionalReport> reportWriter(publisher, reportTopic, aegis::dds::compatibleWriterQos());
+  reportWriter.write(report);
+
+  // Establish the ordering rather than assume it: the element must not be
+  // written until the runtime has actually consumed the report.
+  const bool reportSeen = aegis::test::waitFor([&]() {
+    for (const aegis::health::TopicHealthRecord& row : healthRegistry_->snapshotAll(clock_->nowNanos())) {
+      if ((row.channelId == "ConditionalReport") && (row.sampleCount > 0U)) {
+        return true;
+      }
+    }
+    return false;
+  });
+  ASSERT_TRUE(reportSeen) << "the report was never consumed, so the ordering under test never happened";
+
+  // ...and only THEN do the element and its specialization payload arrive
+  ::dds::topic::Topic<WaterZone> zoneTopic(participant_->participant(),
+                                           ::UMAA::MM::Conditional::WaterZoneConditionalTypeTopic);
+  ::dds::pub::DataWriter<WaterZone> zoneWriter(publisher, zoneTopic, aegis::dds::compatibleWriterQos());
+  zoneWriter.write(makeZone(0xd6U));
+
+  ::UMAA::MM::Conditional::ConditionalType conditional;
+  conditional.conditionalID(guidWith(0xe8U));
+  conditional.name("Late Element Zone");
+  conditional.specializationID(guidWith(0xd6U));
+  conditional.specializationTimestamp(at(200));
+  conditional.specializationTopic(::UMAA::MM::Conditional::WaterZoneConditionalTypeTopic);
+  ConditionalElement element;
+  element.element(conditional);
+  element.setID(guidWith(0x02U));
+  element.elementID(guidWith(0x20U));
+  element.elementTimestamp(at(200));
+  ::dds::topic::Topic<ConditionalElement> elementTopic(
+      participant_->participant(), ::UMAA::MM::ConditionalReport::ConditionalReportTypeConditionalsSetElementTopic);
+  ::dds::pub::DataWriter<ConditionalElement> elementWriter(publisher, elementTopic, aegis::dds::compatibleWriterQos());
+  elementWriter.write(element);
+
+  // THEN: the retained report is retried and the conditional reaches the store.
+  //
+  // Deliberately NOT asserting decoded==true here. Whether the WaterZone payload
+  // has been indexed depends on the deferred specialization reader, which is a
+  // separate concern with its own test above, and waiting on it makes this case
+  // flaky under load. The regression is binary: before the fix no feature
+  // appeared at all, because the report was dropped and never revisited.
+  const aegis::state::VehicleId vehicle(aegis::umaa::toGuid(vehicleId));
+  const bool composed = aegis::test::waitFor(
+      [&]() {
+        const std::shared_ptr<const aegis::state::MonitorSnapshot> snapshot = store_->snapshot();
+        const auto view = snapshot->vehicleViews.find(vehicle);
+        if (view == snapshot->vehicleViews.end() || (view->second->features == nullptr)) {
+          return false;
+        }
+        const std::vector<aegis::state::RenderableFeature>& features = *view->second->features;
+        return (features.size() == 1U) && (features.front().label == "Late Element Zone");
+      },
+      std::chrono::milliseconds(10000));
+  EXPECT_TRUE(composed) << "a report that arrived before its elements was dropped and never retried";
+  runtime_->stop();
+}
+
 TEST_F(SpecializationSpineDdsTest, RoutineAssemblyPathsPublishNoLogReports) {
   // GIVEN: a recorder watching the LogReport topic on this domain
   std::shared_ptr<aegis::health::TopicHealthRecorder> logHealth = std::make_shared<aegis::health::TopicHealthRecorder>(
