@@ -10,7 +10,7 @@ namespace aegis::core {
 
 //! \brief Append-only JSON serializer with per-field decimal precision.
 //!
-//! Aegis serialises far more JSON than it parses, and the two directions use
+//! Aegis serializes far more JSON than it parses, and the two directions use
 //! different tools. This is the outbound half. Per-field precision matters:
 //! latitude needs 7 decimals and roll needs 2, in the same object, and a
 //! shortest-round-trip formatter roughly doubles the size of a 24 Hz tick

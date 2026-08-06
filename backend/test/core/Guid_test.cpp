@@ -78,7 +78,7 @@ TEST(GuidTest, ParsesUppercaseHex) {
   aegis::core::Guid parsed;
   const bool ok = aegis::core::Guid::tryParse(upper, &parsed);
 
-  // THEN: it normalises to lowercase
+  // THEN: it normalizes to lowercase
   ASSERT_TRUE(ok);
   EXPECT_EQ(parsed.toString(), "7f3a1c02-9b4e-4d21-a0f5-1122334455aa");
 }

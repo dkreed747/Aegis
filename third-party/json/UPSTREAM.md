@@ -11,7 +11,7 @@
 
 ## Why, and why only for parsing
 
-Aegis serialises far more JSON than it parses, and the two directions get
+Aegis serializes far more JSON than it parses, and the two directions get
 different tools:
 
 - **Outbound** uses the hand-rolled `aegis::core::JsonWriter`. Per-field decimal

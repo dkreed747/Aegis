@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  umaa-cpp's logger initialises statically and looks for log4cxx.xml in the
+  umaa-cpp's logger initializes statically and looks for log4cxx.xml in the
   working directory; without one it prints a "could not read configuration"
   banner for every logger it creates. Point LOG4CXX_CONFIGURATION at this file.
 

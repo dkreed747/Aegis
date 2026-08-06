@@ -25,7 +25,7 @@ struct VehicleView {
 //! Immutability is what keeps locks off the serialization path. flush() builds
 //! a new snapshot off to the side, sharing unchanged sub-objects by pointer,
 //! then swaps one shared_ptr under a mutex held for a refcount bump. A reader
-//! then holds an object that can never change and serialises it with no
+//! then holds an object that can never change and serializes it with no
 //! synchronization at all -- structurally, not by discipline.
 struct MonitorSnapshot {
   uint64_t sequence = 0U;

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <script src="vendor/three.js"></script>
+  <script src="vendor/orbitControls.js"></script>
+  <script src="aegis-world.js?v=5"></script>
+  <style>
+    html,body{height:100%;overflow:hidden auto}
+    a{color:#58a6ff} a:hover{color:#8cc2ff}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+    @keyframes toastIn{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+    .aegis button:focus-visible, .aegis input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+    .aegis{
+      --bg:#0e0f12; --surface:#17181c; --border:#282a30; --text:#e8e9ec; --muted:#9aa0a8; --faint:#686d75;
+      --btn:#24262b; --btn-hover:#2f3238;
+      --green:#31c46c; --red:#e5534b; --blue:#58a6ff; --amber:#d9a13f;
+      --map-bg:#0a0b0d; --ink:232 233 236;
+    }
+    .aegis[data-theme="light"]{
+      --bg:#f2f3f5; --surface:#ffffff; --border:#d8dade; --text:#1c1e22; --muted:#5f6470; --faint:#9aa0a8;
+      --btn:#e6e8ec; --btn-hover:#d9dce2;
+      --green:#1a9e50; --red:#cc3b33; --blue:#2f6fbd; --amber:#a87616;
+      --map-bg:#e9ebee; --ink:28 30 34;
+    }
+  </style>
+</helmet>
+<div class="aegis" data-theme="{{ theme }}" data-screen-label="Aegis Console v3" style="display:flex;flex-direction:column;height:100vh;min-height:600px;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:13px">
+
+  <!-- ══ Top bar ══ -->
+  <header style="display:flex;align-items:center;gap:14px;height:42px;padding:0 14px;flex:none;border-bottom:1px solid var(--border)">
+    <span style="font-weight:600;font-size:14px;letter-spacing:0.12em">AEGIS</span>
+    <button data-pop="veh" onClick="{{ toggleVeh }}" style="flex:none;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;background:transparent;border:none;font-family:inherit;padding:4px 2px" style-hover="color:var(--text)">{{ vehicle }} <i class="ph ph-caret-down" style="font-size:10px"></i></button>
+    <div style="flex:none;display:flex;border:1px solid var(--border);border-radius:4px;overflow:hidden;font-size:11.5px;white-space:nowrap">
+      <button onClick="{{ setLive }}" style="{{ liveBtnStyle }}">LIVE</button>
+      <button onClick="{{ setReplay }}" style="{{ replayBtnStyle }}">REPLAY</button>
+    </div>
+    <div style="flex:1"></div>
+    <button data-pop="health" onClick="{{ toggleHealth }}" style="{{ healthBtnStyle }}" style-hover="background:var(--btn-hover)">
+      <span style="width:7px;height:7px;border-radius:50%;background:var(--amber)"></span>
+      <span style="font-variant-numeric:tabular-nums">8 / 16 sources</span>
+      <i class="ph ph-caret-down" style="font-size:10px;color:var(--faint)"></i>
+    </button>
+    <button onClick="{{ toggleTheme }}" title="Light / dark" style="flex:none;width:28px;height:28px;border-radius:4px;border:1px solid var(--border);background:var(--btn);color:var(--muted);cursor:pointer;font-size:14px" style-hover="background:var(--btn-hover);color:var(--text)">
+      <sc-if value="{{ isDark }}" hint-placeholder-val="{{ true }}"><i class="ph ph-sun"></i></sc-if>
+      <sc-if value="{{ isLight }}" hint-placeholder-val="{{ false }}"><i class="ph ph-moon"></i></sc-if>
+    </button>
+    <span style="font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums">14:02:21Z</span>
+  </header>
+
+  <!-- vehicle popover -->
+  <sc-if value="{{ vehOpen }}" hint-placeholder-val="{{ false }}">
+    <div data-pop="veh" style="position:absolute;top:40px;left:74px;z-index:41;width:220px;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);padding:6px">
+      <sc-for list="{{ vehicles }}" as="v" hint-placeholder-count="2">
+        <button onClick="{{ v.pick }}" style="{{ v.rowStyle }}" style-hover="background:var(--btn)">
+          <span style="{{ v.dotStyle }}"></span>
+          <span style="flex:1;text-align:left">{{ v.name }}</span>
+          <span style="{{ v.stStyle }}">{{ v.st }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
+  <!-- health popover -->
+  <sc-if value="{{ healthOpen }}" hint-placeholder-val="{{ false }}">
+    <div data-pop="health" style="position:absolute;top:46px;right:14px;z-index:40;width:320px;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+        <span style="font-size:11px;letter-spacing:0.1em;color:var(--muted);font-weight:600">DATA SOURCES</span>
+        <span style="font-size:10.5px;color:var(--faint)">age since last sample</span>
+      </div>
+      <sc-for list="{{ topics }}" as="t" hint-placeholder-count="6">
+        <div style="display:flex;align-items:center;gap:9px;padding:4px 0;font-size:11.5px">
+          <span style="{{ t.dotStyle }}"></span>
+          <span style="flex:1;font-family:Consolas,ui-monospace,monospace;font-size:11px">{{ t.name }}</span>
+          <span style="{{ t.ageStyle }}">{{ t.age }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <!-- ══ Main: map + attached sidebar ══ -->
+  <div onDragOver="{{ onDragOver }}" onDragLeave="{{ onDragLeave }}" onDrop="{{ onDrop }}" style="flex:1;min-height:0;position:relative;overflow:hidden">
+      <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;background:var(--map-bg)">
+        <defs>
+          <filter id="soften" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="18"></feGaussianBlur></filter>
+        </defs>
+        <!-- overlay: local GeoTIFF (site survey) -->
+        <g opacity="0" style="{{ surveyHl }}" pointer-events="none">
+          <rect x="60" y="70" width="640" height="470" fill="#2a3326" opacity="0.5"></rect>
+          <g filter="url(#soften)" opacity="0.5">
+            <ellipse cx="240" cy="220" rx="150" ry="90" fill="#3d4a33"></ellipse>
+            <ellipse cx="480" cy="380" rx="180" ry="110" fill="#31424a"></ellipse>
+            <ellipse cx="560" cy="180" rx="120" ry="70" fill="#4a4433"></ellipse>
+          </g>
+          <rect x="60" y="70" width="640" height="470" fill="none" stroke="#8a9377" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"></rect>
+          <text x="68" y="532" fill="#8a9377" font-size="9" font-family="Consolas,monospace" opacity="0.8">site_survey_2026-07.tif</text>
+        </g>
+        <!-- overlay: local GeoTIFF (bathymetry) -->
+        <g opacity="0" style="{{ bathyHl }}" pointer-events="none">
+          <g opacity="0.45">
+            <path d="M0,620 L0,300 Q200,260 400,310 T1000,280 L1000,620 Z" fill="#173040"></path>
+            <path d="M0,620 L0,420 Q250,380 500,430 T1000,400 L1000,620 Z" fill="#1b3d52"></path>
+            <path d="M0,620 L0,530 Q300,500 600,540 T1000,520 L1000,620 Z" fill="#204a63"></path>
+          </g>
+          <text x="12" y="296" fill="#5f8dad" font-size="9" font-family="Consolas,monospace">10 m</text>
+          <text x="12" y="416" fill="#5f8dad" font-size="9" font-family="Consolas,monospace">20 m</text>
+          <text x="12" y="526" fill="#5f8dad" font-size="9" font-family="Consolas,monospace">30 m</text>
+        </g>
+        <!-- overlay: nautical chart (online) -->
+        <g opacity="0" style="{{ encHl }}" pointer-events="none">
+          <g fill="none" stroke="#6aa3c8" stroke-width="1" opacity="0.4">
+            <path d="M-20,180 Q180,150 360,190 T760,170 T1020,200"></path>
+            <path d="M-20,340 Q220,300 440,350 T880,330 T1020,350"></path>
+            <path d="M-20,500 Q260,470 520,510 T1020,490"></path>
+          </g>
+          <g fill="#6aa3c8" font-size="10" font-family="Georgia,serif" font-style="italic" opacity="0.75">
+            <text x="150" y="250">9</text><text x="340" y="270">12</text><text x="560" y="240">14</text>
+            <text x="760" y="290">11</text><text x="240" y="430">18</text><text x="520" y="450">21</text>
+            <text x="820" y="420">17</text><text x="420" y="560">26</text><text x="700" y="545">24</text>
+          </g>
+          <g transform="translate(880,120)">
+            <path d="M0,8 L3,-6 L-3,-6 Z" fill="none" stroke="#6aa3c8" stroke-width="1.2" opacity="0.8"></path>
+            <text x="8" y="4" fill="#6aa3c8" font-size="9" font-family="Georgia,serif" font-style="italic" opacity="0.75">G "3"</text>
+          </g>
+        </g>
+        <g style="stroke:rgb(var(--ink) / 0.06)" stroke-width="1">
+          <line x1="0" y1="110" x2="1000" y2="110"></line><line x1="0" y1="215" x2="1000" y2="215"></line>
+          <line x1="0" y1="320" x2="1000" y2="320"></line><line x1="0" y1="425" x2="1000" y2="425"></line>
+          <line x1="0" y1="530" x2="1000" y2="530"></line>
+          <line x1="130" y1="0" x2="130" y2="620"></line><line x1="270" y1="0" x2="270" y2="620"></line>
+          <line x1="410" y1="0" x2="410" y2="620"></line><line x1="550" y1="0" x2="550" y2="620"></line>
+          <line x1="690" y1="0" x2="690" y2="620"></line><line x1="830" y1="0" x2="830" y2="620"></line>
+          <line x1="970" y1="0" x2="970" y2="620"></line>
+        </g>
+        <g font-family="Consolas,monospace" font-size="9" style="fill:rgb(var(--ink) / 0.3)">
+          <text x="4" y="107">N300</text><text x="4" y="212">N200</text><text x="4" y="317">N100</text>
+          <text x="4" y="422">N0</text><text x="4" y="527">N-100</text>
+          <text x="132" y="614">E-300</text><text x="272" y="614">E-200</text><text x="412" y="614">E-100</text>
+          <text x="552" y="614">E0</text><text x="692" y="614">E100</text><text x="832" y="614">E200</text>
+        </g>
+        {{ customOverlays }}
+        <!-- keep-in zone -->
+        <polygon points="120,80 880,60 940,420 700,570 180,540" style="fill:rgb(49 196 108 / 0.06);stroke:var(--green)" stroke-width="1.5"></polygon>
+        <!-- keep-out zone -->
+        <polygon points="700,300 830,280 860,400 740,430" style="fill:rgb(229 83 75 / 0.07);stroke:var(--red)" stroke-width="1.5" stroke-dasharray="6 4"></polygon>
+        <!-- selection highlights (shown when a zone is selected in the Water Zones panel) -->
+        <g opacity="0" style="{{ alphaHl }}" pointer-events="none">
+          <polygon points="120,80 880,60 940,420 700,570 180,540" style="fill:rgb(49 196 108 / 0.08);stroke:var(--green)" stroke-width="3"></polygon>
+          <text x="520" y="315" text-anchor="middle" style="fill:var(--green)" font-size="17" font-family="'Segoe UI',sans-serif" font-weight="600" letter-spacing="3">ALPHA</text>
+        </g>
+        <g opacity="0" style="{{ bravoHl }}" pointer-events="none">
+          <polygon points="700,300 830,280 860,400 740,430" style="fill:rgb(229 83 75 / 0.1);stroke:var(--red)" stroke-width="3" stroke-dasharray="6 4"></polygon>
+          <text x="782" y="362" text-anchor="middle" style="fill:var(--red)" font-size="15" font-family="'Segoe UI',sans-serif" font-weight="600" letter-spacing="3">BRAVO</text>
+        </g>
+        <!-- planned route -->
+        <polyline points="240,470 360,330 540,300 690,190 810,160" fill="none" style="stroke:rgb(var(--ink) / 0.3)" stroke-width="1.5" stroke-dasharray="2 6"></polyline>
+        <g font-family="'Segoe UI',sans-serif" font-size="10.5">
+          <circle cx="240" cy="470" r="4.5" fill="none" style="stroke:rgb(var(--ink) / 0.4)" stroke-width="1.5"></circle>
+          <circle cx="360" cy="330" r="4.5" fill="none" style="stroke:rgb(var(--ink) / 0.4)" stroke-width="1.5"></circle>
+          <circle cx="540" cy="300" r="4.5" fill="none" style="stroke:var(--blue)" stroke-width="1.5"></circle><text x="552" y="304" style="fill:var(--blue)">WP3</text>
+          <circle cx="690" cy="190" r="4.5" fill="none" style="stroke:rgb(var(--ink) / 0.3)" stroke-width="1.5"></circle>
+          <circle cx="810" cy="160" r="4.5" fill="none" style="stroke:rgb(var(--ink) / 0.3)" stroke-width="1.5"></circle>
+        </g>
+        <!-- breadcrumb + vehicle -->
+        <polyline points="205,520 232,492 240,470 268,438 305,392 336,352 360,330 398,322 442,314 468,309" fill="none" style="stroke:var(--blue)" stroke-width="2" stroke-linecap="round"></polyline>
+        <g transform="translate(468,309) rotate(-8)">
+          <path d="M0,-11 L7,9 L0,4 L-7,9 Z" style="fill:var(--blue);stroke:var(--map-bg)" stroke-width="1"></path>
+          <circle r="16" fill="none" style="stroke:rgb(88 166 255 / 0.35)" stroke-width="1"></circle>
+        </g>
+        <g transform="translate(760,480)" font-family="'Segoe UI',sans-serif" font-size="10.5">
+          <path d="M0,-7 L7,0 L0,7 L-7,0 Z" fill="none" style="stroke:var(--amber)" stroke-width="1.5"></path>
+          <text x="12" y="4" style="fill:var(--amber)">C-2</text>
+        </g>
+      </svg>
+      <div style="position:absolute;left:10px;bottom:10px;z-index:5;font-family:Consolas,monospace;font-size:11px;color:var(--muted);background:color-mix(in srgb, var(--map-bg) 82%, transparent);padding:3px 8px;border-radius:4px">42.224660, -80.064041 · grid 100.0 m</div>
+    <!-- map layers widget -->
+    <button data-pop="layers" onClick="{{ toggleLayers }}" title="Map overlays" style="position:absolute;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:11px;font-family:inherit" style-hover="background:var(--btn-hover);color:var(--text)">
+      <i class="ph ph-stack" style="font-size:14px"></i> Overlays
+      <span style="font-variant-numeric:tabular-nums;color:var(--faint)">{{ layerCount }}</span>
+    </button>
+    <sc-if value="{{ layersOpen }}" hint-placeholder-val="{{ false }}">
+      <div data-pop="layers" style="position:absolute;top:46px;left:12px;z-index:7;width:280px;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);padding:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:2px 6px 8px">
+          <span style="font-size:10.5px;letter-spacing:0.1em;color:var(--muted);font-weight:600">MAP OVERLAYS</span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--green)"><span style="width:6px;height:6px;border-radius:50%;background:var(--green)"></span>online</span>
+        </div>
+        <sc-for list="{{ layers }}" as="ly" hint-placeholder-count="3">
+          <div onClick="{{ ly.toggle }}" style="display:flex;align-items:center;gap:9px;padding:7px 6px;border-radius:4px;cursor:pointer" style-hover="background:var(--btn)">
+            <i class="{{ ly.icon }}" style="{{ ly.iconStyle }}"></i>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12px">{{ ly.name }}</div>
+              <div style="font-size:10px;color:var(--faint);font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ly.source }}</div>
+            </div>
+            <span style="{{ ly.badgeStyle }}">{{ ly.badge }}</span>
+            <sc-if value="{{ ly.remove }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ ly.remove }}" title="Remove overlay" style="flex:none;width:18px;height:18px;border:none;background:transparent;color:var(--faint);cursor:pointer;font-size:11px;padding:0" style-hover="color:var(--red)"><i class="ph ph-x"></i></button>
+            </sc-if>
+          </div>
+        </sc-for>
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:8px">
+          <sc-if value="{{ addClosed }}" hint-placeholder-val="{{ true }}">
+            <button onClick="{{ openAdd }}" style="display:flex;align-items:center;gap:6px;width:100%;padding:6px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:11.5px;font-family:inherit;border-radius:4px" style-hover="background:var(--btn);color:var(--text)"><i class="ph ph-plus" style="font-size:12px"></i> Add tile service</button>
+            <div style="font-size:10px;color:var(--faint);padding:4px 6px 0">or drop a .tif / .geotiff on the map</div>
+          </sc-if>
+          <sc-if value="{{ addOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:6px;padding:2px 4px">
+              <label style="font-size:10px;color:var(--faint)">Tile URL template</label>
+              <input value="{{ svcUrl }}" onChange="{{ setSvcUrl }}" placeholder="https://…/{z}/{x}/{y}.png" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:Consolas,monospace;padding:5px 8px;outline:none"></input>
+              <label style="font-size:10px;color:var(--faint)">Auth token / credentials <span style="color:var(--faint)">(optional)</span></label>
+              <input value="{{ svcAuth }}" onChange="{{ setSvcAuth }}" placeholder="key=… or user:pass" type="password" style="background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:Consolas,monospace;padding:5px 8px;outline:none"></input>
+              <div style="display:flex;gap:6px;margin-top:2px">
+                <button onClick="{{ addService }}" style="flex:1;padding:5px 0;border-radius:4px;border:1px solid var(--border);background:var(--btn);color:var(--text);cursor:pointer;font-size:11px;font-family:inherit;font-weight:600" style-hover="background:var(--btn-hover)">Add</button>
+                <button onClick="{{ cancelAdd }}" style="flex:1;padding:5px 0;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;font-family:inherit" style-hover="background:var(--btn)">Cancel</button>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+    <!-- drop-target highlight -->
+    <sc-if value="{{ dragging }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:10px;z-index:20;border:2px dashed var(--blue);border-radius:8px;background:rgb(88 166 255 / 0.06);display:flex;align-items:center;justify-content:center;pointer-events:none">
+        <div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px 18px;font-size:13px;color:var(--text)"><i class="ph ph-file-arrow-down" style="font-size:20px;color:var(--blue)"></i>Drop GeoTIFF to add map overlay</div>
+      </div>
+    </sc-if>
+    <!-- rail hide/show widget -->
+    <button onClick="{{ toggleRail }}" title="Show / hide panels" style="position:absolute;top:12px;right:12px;z-index:6;width:28px;height:28px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:14px" style-hover="background:var(--btn-hover);color:var(--text)">
+      <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}"><i class="ph ph-sidebar-simple"></i></sc-if>
+      <sc-if value="{{ railClosed }}" hint-placeholder-val="{{ false }}"><i class="ph ph-caret-left"></i></sc-if>
+    </button>
+    <sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;top:48px;right:12px;bottom:12px;z-index:5;width:290px;overflow-y:auto;display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{ modules }}" as="m" hint-placeholder-count="5">
+        <div style="background:color-mix(in srgb, var(--surface) 88%, transparent);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:6px;flex:none">
+          <button onClick="{{ m.toggle }}" style="display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-family:inherit" style-hover="color:var(--text)">
+            <span style="flex:1;text-align:left;font-size:10.5px;letter-spacing:0.1em;font-weight:600">{{ m.title }}</span>
+            <sc-if value="{{ m.summary }}" hint-placeholder-val="{{ false }}"><span style="font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums;font-weight:400">{{ m.summary }}</span></sc-if>
+            <i class="{{ m.caret }}" style="font-size:11px;color:var(--faint)"></i>
+          </button>
+          <sc-if value="{{ m.open }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:2px 12px 12px">
+              <sc-if value="{{ m.isTelemetry }}" hint-placeholder-val="{{ false }}">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px 14px">
+                  <sc-for list="{{ readouts }}" as="r" hint-placeholder-count="9">
+                    <div style="display:flex;flex-direction:column">
+                      <span style="font-size:10.5px;color:var(--faint)">{{ r.label }}</span>
+                      <span style="font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap">{{ r.value }}<span style="font-size:10.5px;color:var(--muted);margin-left:3px">{{ r.unit }}</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.isWorld }}" hint-placeholder-val="{{ false }}">
+                <div style="position:relative;height:170px;border-radius:4px;overflow:hidden;background:var(--map-bg);border:1px solid var(--border)">
+                  <x-import component-from-global-scope="aegis-world" theme="{{ theme }}" pitch="-5.56" roll="-0.06" yaw="356.6" depth="7.57" altitude="10.41" hint-size="100%,170px" style="position:absolute;inset:0"></x-import>
+                  <button onClick="{{ expandWorld }}" title="Expand 3D view" style="position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:12px" style-hover="background:var(--btn-hover);color:var(--text)"><i class="ph ph-arrows-out"></i></button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.isObjective }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                  <span style="font-size:12.5px;font-weight:600">RouteObjective · R-104</span>
+                  <span style="font-size:10px;letter-spacing:0.05em;color:var(--green);font-weight:600">EXECUTING</span>
+                </div>
+                <div style="height:3px;border-radius:2px;background:var(--btn);margin-bottom:5px"><div style="width:46%;height:100%;border-radius:2px;background:var(--green)"></div></div>
+                <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-bottom:8px"><span>Leg 3 of 5</span><span>ETA 14:31Z</span></div>
+                <sc-for list="{{ waypoints }}" as="w" hint-placeholder-count="5">
+                  <div style="display:flex;align-items:center;gap:8px;padding:3.5px 0;font-size:11px">
+                    <span style="{{ w.markStyle }}">{{ w.id }}</span>
+                    <span style="flex:1;color:var(--muted);font-family:Consolas,monospace;font-size:10.5px">{{ w.pos }}</span>
+                    <span style="{{ w.etaStyle }}">{{ w.eta }}</span>
+                  </div>
+                </sc-for>
+              </sc-if>
+              <sc-if value="{{ m.isZones }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <sc-for list="{{ zones }}" as="z" hint-placeholder-count="2">
+                    <div onClick="{{ z.select }}" style="{{ z.rowStyle }}" style-hover="background:var(--btn)">
+                      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+                        <span style="font-size:12.5px;font-weight:600">{{ z.name }}</span>
+                        <span style="{{ z.tagStyle }}">{{ z.type }}</span>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+                        <div><div style="font-size:10px;color:var(--faint)">Ceiling</div><div style="font-size:11.5px;font-variant-numeric:tabular-nums">{{ z.ceiling }}</div></div>
+                        <div><div style="font-size:10px;color:var(--faint)">Floor</div><div style="font-size:11.5px;font-variant-numeric:tabular-nums">{{ z.floor }}</div></div>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.isPayloads }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <sc-for list="{{ payloads }}" as="p" hint-placeholder-count="2">
+                    <div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+                        <span style="font-size:12.5px;font-weight:600">{{ p.name }}</span>
+                        <span style="{{ p.tagStyle }}">{{ p.status }}</span>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+                        <sc-for list="{{ p.rows }}" as="row" hint-placeholder-count="2">
+                          <div><div style="font-size:10px;color:var(--faint)">{{ row.k }}</div><div style="font-size:11.5px;font-variant-numeric:tabular-nums">{{ row.v }}</div></div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+    </sc-if>
+    <!-- expanded 3D world view -->
+    <sc-if value="{{ worldExpanded }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:12px;z-index:25;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 36px rgba(0,0,0,0.5)">
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border);flex:none">
+          <span style="font-size:10.5px;letter-spacing:0.1em;font-weight:600;color:var(--muted)">WORLD VIEW · 3D</span>
+          <span style="font-size:10.5px;color:var(--faint)">drag to orbit · scroll to zoom</span>
+          <div style="flex:1"></div>
+          <button onClick="{{ closeWorld }}" title="Close" style="width:24px;height:24px;border-radius:4px;border:1px solid var(--border);background:var(--btn);color:var(--muted);cursor:pointer;font-size:12px" style-hover="background:var(--btn-hover);color:var(--text)"><i class="ph ph-arrows-in"></i></button>
+        </div>
+        <div style="flex:1;position:relative;min-height:0">
+          <x-import component-from-global-scope="aegis-world" theme="{{ theme }}" pitch="-5.56" roll="-0.06" yaw="356.6" depth="7.57" altitude="10.41" hint-size="100%,100%" style="position:absolute;inset:0"></x-import>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- ══ Bottom: timeline + channels drawer ══ -->
+  <div style="flex:none;padding:8px 14px 10px;border-top:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:12px">
+      <sc-if value="{{ isLive }}" hint-placeholder-val="{{ true }}">
+        <span style="flex:none;display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:0.08em;color:var(--green);font-weight:600"><span style="width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite"></span>LIVE</span>
+      </sc-if>
+      <sc-if value="{{ isReplay }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:none;display:flex;gap:4px">
+          <button onClick="{{ skipBack }}" title="Back 5%" style="width:24px;height:24px;border-radius:4px;background:var(--btn);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:11px" style-hover="background:var(--btn-hover);color:var(--text)"><i class="ph ph-skip-back"></i></button>
+          <button onClick="{{ togglePlay }}" title="Play / pause" style="width:24px;height:24px;border-radius:4px;background:var(--btn);border:1px solid var(--border);color:var(--text);cursor:pointer;font-size:11px" style-hover="background:var(--btn-hover)"><i class="{{ playIcon }}"></i></button>
+          <button onClick="{{ skipFwd }}" title="Forward 5%" style="width:24px;height:24px;border-radius:4px;background:var(--btn);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:11px" style-hover="background:var(--btn-hover);color:var(--text)"><i class="ph ph-skip-forward"></i></button>
+        </div>
+      </sc-if>
+      <span style="font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:56px">{{ tlLeftLabel }}</span>
+      <div onMouseDown="{{ scrubDown }}" style="flex:1;position:relative;height:14px;cursor:pointer">
+        <div style="position:absolute;top:6px;left:0;right:0;height:2px;background:var(--btn)"></div>
+        <div style="{{ playFillStyle }}"></div>
+        <div style="{{ playheadStyle }}"></div>
+      </div>
+      <span style="font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums">14:02:21Z</span>
+      <button onClick="{{ togglePlots }}" style="{{ plotsBtnStyle }}" style-hover="background:var(--btn-hover);color:var(--text)">
+        <i class="ph ph-chart-line" style="font-size:12px"></i> Channels
+        <sc-if value="{{ plotsOpen }}" hint-placeholder-val="{{ false }}"><i class="ph ph-caret-down" style="font-size:10px"></i></sc-if>
+        <sc-if value="{{ plotsClosed }}" hint-placeholder-val="{{ true }}"><i class="ph ph-caret-up" style="font-size:10px"></i></sc-if>
+      </button>
+    </div>
+    <sc-if value="{{ plotsOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;align-items:center;gap:6px;padding:10px 0 6px;flex-wrap:wrap">
+        <sc-for list="{{ channels }}" as="c" hint-placeholder-count="6">
+          <button onClick="{{ c.toggle }}" style="{{ c.chipStyle }}" style-hover="background:var(--btn-hover)"><span style="{{ c.dotStyle }}"></span>{{ c.name }}</button>
+        </sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 24px">
+        <sc-for list="{{ lanes }}" as="l" hint-placeholder-count="3">
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--faint);margin-bottom:2px"><span>{{ l.label }}</span><span style="color:var(--muted);font-variant-numeric:tabular-nums">{{ l.last }}</span></div>
+            <svg viewBox="0 0 400 48" preserveAspectRatio="none" style="width:100%;height:48px;display:block">
+              <line x1="0" y1="24" x2="400" y2="24" style="stroke:rgb(var(--ink) / 0.08)"></line>
+              <path d="{{ l.path }}" fill="none" stroke="{{ l.color }}" stroke-width="1.5"></path>
+            </svg>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+  <!-- toast -->
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);padding:8px 14px;font-size:12px;color:var(--text);animation:toastIn 0.15s ease-out;pointer-events:none">{{ toast }}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;defaultTheme&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;dark&quot;, &quot;light&quot;], &quot;default&quot;: &quot;dark&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Appearance&quot;}}">
+class Component extends DCLogic {
+  state = {
+    mode: 'live', theme: this.props.defaultTheme ?? 'dark', healthOpen: false, plotsOpen: false,
+    railOpen: true, selectedZone: null, layersOpen: false, worldExpanded: false,
+    vehOpen: false, vehicle: 'UUV-01 · Ranger', playPct: 78, playing: false, toast: '',
+    layerOn: { survey: true, enc: false, bathy: false },
+    customLayers: [], addOpen: false, svcUrl: '', svcAuth: '', dragging: false,
+    modOpen: { telemetry: true, world: true, objective: true, zones: false, payloads: false },
+    chan: {
+      Roll: true, Pitch: true, Yaw: false, RollRate: false, PitchRate: false, YawRate: false,
+      'Speed over ground': false, 'Speed through water': false, Depth: true, Altitude: false,
+      Surge: false, Sway: false, Heave: false
+    }
+  };
+  componentDidMount() {
+    this._onDoc = (e) => {
+      // outside-click closes any open popover (clicks inside a [data-pop] scope stay open)
+      if (!e.target.closest || !e.target.closest('[data-pop]')) {
+        if (this.state.healthOpen || this.state.layersOpen || this.state.vehOpen)
+          this.setState({ healthOpen: false, layersOpen: false, vehOpen: false });
+      }
+    };
+    this._onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (this.state.worldExpanded) this.setState({ worldExpanded: false });
+        else this.setState({ healthOpen: false, layersOpen: false, vehOpen: false, addOpen: false });
+      }
+    };
+    document.addEventListener('mousedown', this._onDoc);
+    document.addEventListener('keydown', this._onKey);
+  }
+  componentWillUnmount() {
+    document.removeEventListener('mousedown', this._onDoc);
+    document.removeEventListener('keydown', this._onKey);
+    clearInterval(this._playT);
+    clearTimeout(this._toastT);
+  }
+  showToast(msg) {
+    clearTimeout(this._toastT);
+    this.setState({ toast: msg });
+    this._toastT = setTimeout(() => this.setState({ toast: '' }), 2400);
+  }
+  stopPlay() { clearInterval(this._playT); this._playT = null; this.setState({ playing: false }); }
+  timeAt(pct) {
+    const t0 = 12 * 3600 + 58 * 60, t1 = 14 * 3600 + 2 * 60 + 21; // 12:58:00Z → 14:02:21Z
+    const t = Math.round(t0 + (t1 - t0) * pct / 100);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(Math.floor(t / 3600))}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}Z`;
+  }
+  customOverlayEls() {
+    const e = React.createElement;
+    const els = (this.state.customLayers ?? []).filter(l => l.on).map((l, i) => {
+      if (l.type === 'tiff') {
+        const x = 150 + i * 36, y = 130 + i * 26;
+        return e('g', { key: l.id, pointerEvents: 'none' },
+          e('rect', { x, y, width: 500, height: 340, fill: 'rgb(154 160 168 / 0.10)' }),
+          e('rect', { x, y, width: 500, height: 340, fill: 'none', stroke: '#9aa0a8', strokeWidth: 1, strokeDasharray: '4 4', opacity: 0.55 }),
+          e('text', { x: x + 8, y: y + 332, fill: '#9aa0a8', fontSize: 9, fontFamily: 'Consolas,monospace', opacity: 0.8 }, l.source.split(' · ')[0]));
+      }
+      const lines = [];
+      for (let p = 125; p < 1000; p += 125) lines.push(e('line', { key: 'v' + p, x1: p, y1: 0, x2: p, y2: 620 }));
+      for (let p = 125; p < 620; p += 125) lines.push(e('line', { key: 'h' + p, x1: 0, y1: p, x2: 1000, y2: p }));
+      return e('g', { key: l.id, pointerEvents: 'none' },
+        e('g', { stroke: '#6aa3c8', strokeWidth: 0.75, opacity: 0.25 }, lines),
+        e('text', { x: 12, y: 20, fill: '#6aa3c8', fontSize: 9, fontFamily: 'Consolas,monospace', opacity: 0.7 }, `${l.name} · tiles`));
+    });
+    return els.length ? e('g', null, els) : null;
+  }
+  spark(seed) {
+    let p = 'M0,24', y = 24;
+    for (let x = 20; x <= 400; x += 20) {
+      y = 24 + Math.sin(x / 55 + seed * 3) * 9 + Math.sin(x / 23 + seed * 7) * 4;
+      p += ` L${x},${y.toFixed(1)}`;
+    }
+    return p;
+  }
+  renderVals() {
+    const { mode, theme } = this.state;
+    const active = this.state.chan ?? {};
+    const seg = (on) => `padding:4px 13px;border:none;cursor:pointer;font-size:11.5px;letter-spacing:0.06em;font-family:inherit;font-weight:${on ? '600' : '400'};background:${on ? 'var(--btn)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--muted)'}`;
+    const topics = [
+      ['GlobalPose', '0.04 s', 1], ['Speed', '0.11 s', 1], ['Velocity', '0.04 s', 1], ['SASStatus', '0.21 s', 1],
+      ['SASConfig', '4.2 s', 1], ['Contact', '12.8 s', 1], ['RouteObjective', '1.1 s', 1], ['RouteObjectiveWaypoints', '1.1 s', 1],
+      ['SearchObjective', '—', 0], ['DriftObjective', '—', 0], ['WaterZoneConditional', '8.3 s', 1], ['GlobalVector', '—', 0],
+      ['BatteryStatus', '—', 0], ['GPSFix', '—', 0], ['CTDStatus', '—', 0], ['CommsLink', '—', 0]
+    ].map(([name, age, good]) => ({
+      name, age,
+      dotStyle: `flex:none;width:6px;height:6px;border-radius:50%;background:${good ? 'var(--green)' : 'var(--red)'}`,
+      ageStyle: `font-variant-numeric:tabular-nums;color:${good ? 'var(--muted)' : 'var(--red)'}`
+    }));
+    const waypoints = [
+      ['WP1', '42.2189, -80.0651', '13:41Z', 'done'], ['WP2', '42.2201, -80.0606', '13:58Z', 'done'],
+      ['WP3', '42.2214, -80.0561', '14:09Z', 'next'], ['WP4', '42.2230, -80.0522', '14:21Z', 'future'],
+      ['WP5', '42.2241, -80.0498', '14:31Z', 'future']
+    ].map(([id, pos, eta, st]) => ({
+      id, pos, eta,
+      markStyle: `flex:none;width:30px;font-size:10.5px;font-weight:600;color:${st === 'next' ? 'var(--blue)' : st === 'done' ? 'var(--faint)' : 'var(--muted)'}`,
+      etaStyle: `font-variant-numeric:tabular-nums;color:${st === 'next' ? 'var(--blue)' : 'var(--muted)'}`
+    }));
+    const modDefs = [
+      { key: 'telemetry', title: 'TELEMETRY', summary: '7.6 m · 0.20 m/s · 356.6°' },
+      { key: 'world', title: 'WORLD VIEW · 3D', summary: '' },
+      { key: 'objective', title: 'OBJECTIVE', summary: '46% · ETA 14:31Z' },
+      { key: 'zones', title: 'WATER ZONES', summary: '1 keep-in · 1 keep-out' },
+      { key: 'payloads', title: 'PAYLOADS', summary: 'SAS · SURVEY' }
+    ];
+    const modules = modDefs.map((d) => {
+      const open = this.state.modOpen[d.key];
+      return {
+        ...d, open,
+        isTelemetry: open && d.key === 'telemetry', isWorld: open && d.key === 'world',
+        isObjective: open && d.key === 'objective', isZones: open && d.key === 'zones', isPayloads: open && d.key === 'payloads',
+        caret: open ? 'ph ph-caret-up' : 'ph ph-caret-down',
+        summary: open ? '' : d.summary,
+        toggle: () => this.setState(s => ({ modOpen: { ...s.modOpen, [d.key]: !s.modOpen[d.key] } }))
+      };
+    });
+    const chanColors = {
+      Roll: '#31c46c', Pitch: '#58a6ff', Yaw: '#d9a13f',
+      RollRate: '#7fe0a8', PitchRate: '#8cc2ff', YawRate: '#ecc57e',
+      'Speed over ground': '#b28fe0', 'Speed through water': '#d0b3f0',
+      Depth: '#e5788c', Altitude: '#9aa0a8', Surge: '#5fc9d8', Sway: '#3aa8b8', Heave: '#86dae6'
+    };
+    const chanLast = {
+      Roll: '-0.1°', Pitch: '-5.6°', Yaw: '356.6°',
+      RollRate: '0.2°/s', PitchRate: '-0.4°/s', YawRate: '1.1°/s',
+      'Speed over ground': '0.22 m/s', 'Speed through water': '0.18 m/s',
+      Depth: '7.6 m', Altitude: '10.4 m', Surge: '0.18 m/s', Sway: '0.02 m/s', Heave: '-0.05 m/s'
+    };
+    const names = ['Roll', 'Pitch', 'Yaw', 'RollRate', 'PitchRate', 'YawRate', 'Speed over ground', 'Speed through water', 'Depth', 'Altitude', 'Surge', 'Sway', 'Heave'];
+    const channels = names.map((name) => ({
+      name,
+      toggle: () => this.setState(s => ({ chan: { ...s.chan, [name]: !(s.chan && s.chan[name]) } })),
+      chipStyle: `display:flex;align-items:center;gap:6px;font-size:10.5px;padding:2.5px 10px;border-radius:4px;cursor:pointer;font-family:inherit;border:1px solid var(--border);background:${active[name] ? 'var(--btn)' : 'transparent'};color:${active[name] ? 'var(--text)' : 'var(--faint)'}`,
+      dotStyle: `width:7px;height:7px;border-radius:2px;background:${active[name] ? chanColors[name] : 'var(--border)'}`
+    }));
+    const lanes = names.filter(n => active[n]).map((n) => ({
+      label: n.toUpperCase(), last: chanLast[n], color: chanColors[n], path: this.spark(names.indexOf(n) + 1)
+    }));
+    const tag = (kind) => {
+      const c = kind === 'ok' ? 'var(--green)' : kind === 'bad' ? 'var(--red)' : 'var(--faint)';
+      return `font-size:9.5px;letter-spacing:0.06em;font-weight:600;color:${c}`;
+    };
+    return {
+      theme, isDark: theme === 'dark', isLight: theme === 'light',
+      toggleTheme: () => this.setState(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
+      isLive: mode === 'live', isReplay: mode === 'replay',
+      setLive: () => { this.stopPlay(); this.setState({ mode: 'live' }); },
+      setReplay: () => this.setState({ mode: 'replay' }),
+      vehOpen: this.state.vehOpen,
+      toggleVeh: () => this.setState(s => ({ vehOpen: !s.vehOpen, healthOpen: false, layersOpen: false })),
+      vehicle: this.state.vehicle,
+      vehicles: [
+        { name: 'UUV-01 · Ranger', st: 'ACTIVE', ok: true },
+        { name: 'USV-02 · Skimmer', st: 'OFFLINE', ok: false }
+      ].map(v => ({
+        ...v,
+        pick: () => { this.setState({ vehicle: v.name, vehOpen: false }); if (!v.ok) this.showToast(`${v.name} has no live telemetry`); },
+        rowStyle: `display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:none;border-radius:4px;cursor:pointer;font-family:inherit;font-size:12px;background:${this.state.vehicle === v.name ? 'var(--btn)' : 'transparent'};color:var(--text)`,
+        dotStyle: `flex:none;width:6px;height:6px;border-radius:50%;background:${v.ok ? 'var(--green)' : 'var(--faint)'}`,
+        stStyle: `flex:none;font-size:9px;letter-spacing:0.06em;font-weight:600;color:${v.ok ? 'var(--green)' : 'var(--faint)'}`
+      })),
+      playIcon: this.state.playing ? 'ph ph-pause' : 'ph ph-play',
+      togglePlay: () => {
+        if (this.state.playing) return this.stopPlay();
+        this.setState({ playing: true });
+        this._playT = setInterval(() => {
+          const p = this.state.playPct + 0.25;
+          if (p >= 100) { this.setState({ playPct: 100 }); this.stopPlay(); }
+          else this.setState({ playPct: p });
+        }, 120);
+      },
+      skipBack: () => this.setState(s => ({ playPct: Math.max(0, s.playPct - 5) })),
+      skipFwd: () => this.setState(s => ({ playPct: Math.min(100, s.playPct + 5) })),
+      tlLeftLabel: mode === 'replay' ? this.timeAt(this.state.playPct) : '12:58:00Z',
+      playFillStyle: `position:absolute;top:6px;left:0;width:${this.state.playPct}%;height:2px;background:var(--green)`,
+      playheadStyle: `position:absolute;top:2px;left:${this.state.playPct}%;width:2px;height:10px;background:var(--green)`,
+      scrubDown: (e) => {
+        if (mode !== 'replay') return this.showToast('Switch to REPLAY to scrub the timeline');
+        const rect = e.currentTarget.getBoundingClientRect();
+        const setPct = (cx) => this.setState({ playPct: Math.min(100, Math.max(0, (cx - rect.left) / rect.width * 100)) });
+        setPct(e.clientX);
+        const mv = (ev) => setPct(ev.clientX);
+        const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+        document.addEventListener('mousemove', mv);
+        document.addEventListener('mouseup', up);
+      },
+      toast: this.state.toast,
+      liveBtnStyle: seg(mode === 'live'), replayBtnStyle: seg(mode === 'replay'),
+      healthOpen: this.state.healthOpen,
+      toggleHealth: () => this.setState(s => ({ healthOpen: !s.healthOpen, layersOpen: false, vehOpen: false })),
+      healthBtnStyle: 'flex:none;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:var(--btn);color:var(--text);cursor:pointer;font-family:inherit',
+      plotsOpen: this.state.plotsOpen, plotsClosed: !this.state.plotsOpen,
+      togglePlots: () => this.setState(s => ({ plotsOpen: !s.plotsOpen })),
+      plotsBtnStyle: 'flex:none;display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:var(--btn);color:var(--muted);cursor:pointer;font-family:inherit;white-space:nowrap',
+      readouts: [
+        ['Latitude', '42.218514', '°'], ['Longitude', '-80.065171', '°'], ['Heading', '64.2', '°T'], ['Speed (SOG)', '0.22', 'm/s'],
+        ['Depth', '0.7', 'm'], ['Alt above floor', '17.3', 'm'], ['Roll', '-0.06', '°'], ['Pitch', '-5.56', '°'], ['Nav age', '0.1', 's']
+      ].map(([label, value, unit]) => ({ label, value, unit })),
+      layersOpen: this.state.layersOpen,
+      toggleLayers: () => this.setState(s => ({ layersOpen: !s.layersOpen, healthOpen: false, vehOpen: false })),
+      layerCount: `${Object.values(this.state.layerOn ?? {}).filter(Boolean).length + (this.state.customLayers ?? []).filter(l => l.on).length} on`,
+      surveyHl: (this.state.layerOn?.survey) ? 'opacity:1' : 'opacity:0',
+      encHl: (this.state.layerOn?.enc) ? 'opacity:1' : 'opacity:0',
+      bathyHl: (this.state.layerOn?.bathy) ? 'opacity:1' : 'opacity:0',
+      layers: [
+        { key: 'survey', name: 'Site survey', source: 'site_survey_2026-07.tif · GeoTIFF', badge: 'LOCAL' },
+        { key: 'bathy', name: 'Bathymetry', source: 'bathy_erie_2m.tif · GeoTIFF', badge: 'LOCAL' },
+        { key: 'enc', name: 'Nautical chart', source: 'NOAA ENC · tile service', badge: 'ONLINE' }
+      ].map(l => {
+        const on = !!(this.state.layerOn && this.state.layerOn[l.key]);
+        return {
+          ...l, on, remove: null,
+          toggle: () => this.setState(s => ({ layerOn: { ...s.layerOn, [l.key]: !(s.layerOn && s.layerOn[l.key]) } })),
+          icon: on ? 'ph ph-check-square' : 'ph ph-square',
+          iconStyle: `font-size:15px;color:${on ? 'var(--green)' : 'var(--faint)'}`,
+          badgeStyle: `flex:none;font-size:9px;letter-spacing:0.06em;font-weight:600;color:${l.badge === 'ONLINE' ? 'var(--green)' : 'var(--faint)'}`
+        };
+      }).concat((this.state.customLayers ?? []).map((l, i) => ({
+        ...l,
+        toggle: () => this.setState(s => ({ customLayers: s.customLayers.map(c => c.id === l.id ? { ...c, on: !c.on } : c) })),
+        remove: (e) => { e.stopPropagation(); this.setState(s => ({ customLayers: s.customLayers.filter(c => c.id !== l.id) })); },
+        icon: l.on ? 'ph ph-check-square' : 'ph ph-square',
+        iconStyle: `font-size:15px;color:${l.on ? 'var(--green)' : 'var(--faint)'}`,
+        badgeStyle: `flex:none;font-size:9px;letter-spacing:0.06em;font-weight:600;color:${l.badge === 'ONLINE' ? 'var(--green)' : 'var(--faint)'}`
+      }))),
+      customOverlays: this.customOverlayEls(),
+      dragging: this.state.dragging,
+      onDragOver: (e) => { e.preventDefault(); if (!this.state.dragging) this.setState({ dragging: true }); },
+      onDragLeave: (e) => { if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget)) this.setState({ dragging: false }); },
+      onDrop: (e) => {
+        e.preventDefault();
+        const all = Array.from(e.dataTransfer?.files ?? []);
+        const files = all.filter(f => /\.(tiff?|geotiff)$/i.test(f.name));
+        if (all.length && !files.length) this.showToast('Only .tif / .geotiff files can be overlaid');
+        if (files.length) this.showToast(`Added ${files.length} overlay${files.length > 1 ? 's' : ''}`);
+        this.setState(s => ({
+          dragging: false, layersOpen: files.length ? true : s.layersOpen,
+          customLayers: [...s.customLayers, ...files.map((f, i) => ({
+            id: Date.now() + i, type: 'tiff', on: true, name: f.name.replace(/\.(tiff?|geotiff)$/i, ''),
+            source: `${f.name} · GeoTIFF · dropped`, badge: 'LOCAL'
+          }))]
+        }));
+      },
+      addOpen: this.state.addOpen, addClosed: !this.state.addOpen,
+      openAdd: () => this.setState({ addOpen: true }),
+      cancelAdd: () => this.setState({ addOpen: false, svcUrl: '', svcAuth: '' }),
+      svcUrl: this.state.svcUrl, svcAuth: this.state.svcAuth,
+      setSvcUrl: (e) => this.setState({ svcUrl: e.target.value }),
+      setSvcAuth: (e) => this.setState({ svcAuth: e.target.value }),
+      addService: () => {
+        const url = this.state.svcUrl.trim();
+        if (!url) return this.showToast('Enter a tile URL template first');
+        let host = 'Tile service';
+        try { host = new URL(url).hostname; } catch (err) {}
+        this.setState(s => ({
+          addOpen: false, svcUrl: '', svcAuth: '',
+          customLayers: [...s.customLayers, { id: Date.now(), type: 'service', on: true, name: host, source: `${url}${s.svcAuth ? ' · auth ✓' : ''}`, badge: 'ONLINE' }]
+        }));
+      },
+      worldExpanded: this.state.worldExpanded,
+      expandWorld: () => this.setState({ worldExpanded: true }),
+      closeWorld: () => this.setState({ worldExpanded: false }),
+      railOpen: this.state.railOpen, railClosed: !this.state.railOpen,
+      toggleRail: () => this.setState(s => ({ railOpen: !s.railOpen })),
+      alphaHl: this.state.selectedZone === 'ALPHA' ? 'opacity:1' : 'opacity:0',
+      bravoHl: this.state.selectedZone === 'BRAVO' ? 'opacity:1' : 'opacity:0',
+      zones: [
+        { name: 'ALPHA', type: 'KEEP-IN', kind: 'ok', ceiling: '0 m depth', floor: '2 m above floor' },
+        { name: 'BRAVO', type: 'KEEP-OUT', kind: 'bad', ceiling: '3 m depth', floor: '15 m depth' }
+      ].map(z => ({
+        ...z, tagStyle: tag(z.kind),
+        select: () => this.setState(s => ({ selectedZone: s.selectedZone === z.name ? null : z.name })),
+        rowStyle: `cursor:pointer;border-radius:4px;padding:6px 8px;margin:0 -8px;background:${this.state.selectedZone === z.name ? 'var(--btn)' : 'transparent'}`
+      })),
+      payloads: [
+        { name: 'SAS', status: 'ACTIVE', kind: 'ok', rows: [{ k: 'State', v: 'SURVEY' }, { k: 'Config', v: 'HF · 900 kHz' }] },
+        { name: 'CTD', status: 'OFFLINE', kind: 'off', rows: [{ k: 'State', v: '—' }, { k: 'Last sample', v: '—' }] }
+      ].map(p => ({ ...p, tagStyle: tag(p.kind) })),
+      topics, waypoints, modules, channels, lanes
+    };
+  }
+}
+</script>
+</body>
+</html>

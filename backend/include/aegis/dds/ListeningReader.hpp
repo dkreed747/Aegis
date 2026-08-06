@@ -79,7 +79,7 @@ class ListeningReader : public core::IReaderEvents, public core::IDrainable {
 
   //! \brief Attaches the listener. Separate from the constructor on purpose:
   //! attaching in a constructor lets Cyclone call back into an object whose
-  //! members declared after reader_ are not yet initialised.
+  //! members declared after reader_ are not yet initialized.
   void start() {
     if (running_.exchange(true)) {
       return;
