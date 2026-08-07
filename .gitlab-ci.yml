@@ -204,8 +204,6 @@ test:web-e2e:
   cache:
     key: aegis-npm
     paths: [.npm]
-  # allow_failure until the suite has a few weeks of CI history; then gate.
-  allow_failure: true
   script:
     - cd frontend
     - npm ci
