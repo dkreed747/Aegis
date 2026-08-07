@@ -4,7 +4,7 @@
 # curl/grep/sed, no jq and no python, so the same idioms read the same in both
 # places.
 #
-# TODO(aegis-#2): e2e-smoke.sh cannot source this -- it is installed standalone
+# TODO(aegis-#15): e2e-smoke.sh cannot source this -- it is installed standalone
 # into the runtime image, where scripts/ does not exist. De-duplicating needs
 # that constraint solved first.
 
