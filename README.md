@@ -105,6 +105,37 @@ AEGIS_DOMAIN_ID=0 docker compose -f deploy/docker-compose.yml up --build
 
 Then open `http://<host>:8420/api/v1/vehicles`.
 
+### Running the console off the robot
+
+The single image above serves both the API and the web console on 8420. A second
+image, `ci/Dockerfile.console`, serves the console from nginx and reverse-proxies
+`/api` to an aegisd elsewhere — so the console can run on one or more ground
+stations while the daemon stays on the vehicle.
+
+```sh
+# Console container on :8080, proxying to a host-networked aegisd on :8420
+docker compose -f deploy/docker-compose.yml --profile console up --build
+
+# Point it somewhere else
+AEGIS_API_UPSTREAM=192.168.1.40:8420 \
+  docker compose -f deploy/docker-compose.yml --profile console up
+```
+
+The proxy keeps the browser on a single origin, so `EventSource` failures mean
+what they say. Cross-origin instead would make a misconfigured `--cors-origin`
+indistinguishable from the robot being out of range, since `onerror` gives an
+opaque event for both — the exact condition this split exists to handle.
+
+The split is opt-in and additive: the daemon image keeps its web root, and
+existing single-container deployments are unaffected. Pass `--no-www` to aegisd
+to make it API-only once a console container is serving the UI.
+
+`AEGIS_API_UPSTREAM` must resolve **at nginx start** — a literal `proxy_pass`
+host is resolved once, at config load. `host.docker.internal` (via the
+`extra_hosts` mapping in the compose file) and a bare IP both qualify. The robot
+being unreachable is fine: the name still resolves, requests 502, and the console
+shows `NO COMMS`.
+
 **Networking is the thing to get right.** DDS discovery does not work through
 Docker's default bridge — SPDP relies on multicast, which the bridge does not
 forward. The compose file uses `network_mode: host`, which is the supported

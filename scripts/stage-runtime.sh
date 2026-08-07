@@ -20,10 +20,22 @@ STAGE="${ROOT}/stage"
 cd "${ROOT}"
 rm -rf "${STAGE}"
 
+# ci/Dockerfile installs the built console as the web root. Without passing it
+# here the staged prefix silently lacks share/aegis/web, so local verification
+# has never been able to see it -- the one thing this script could not catch.
+WEB_DIST_ARGS=()
+if [[ -d "${ROOT}/frontend/dist" ]]; then
+  WEB_DIST_ARGS=(-DAEGIS_WEB_DIST="${ROOT}/frontend/dist")
+else
+  echo "note: frontend/dist absent, staging without a web root"
+  echo "      (cd frontend && npm run build) to match the container image"
+fi
+
 cmake --preset "${PRESET}" \
   -DCMAKE_INSTALL_PREFIX="${STAGE}/opt/aegis" \
   -DAEGIS_BUILD_TESTS=OFF \
-  -DAEGIS_BUILD_DDS_TESTS=OFF
+  -DAEGIS_BUILD_DDS_TESTS=OFF \
+  "${WEB_DIST_ARGS[@]}"
 cmake --build --preset "${PRESET}"
 cmake --install build
 

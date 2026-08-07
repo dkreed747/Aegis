@@ -1,0 +1,61 @@
+# syntax=docker/dockerfile:1
+#
+# Aegis console: the built web console on nginx, reverse-proxying /api to an
+# aegisd that runs somewhere else -- typically on the robot, while this image
+# runs on a ground station.
+#
+#   frontend-build node:22-slim  -> /src/frontend/dist (with .gz siblings)
+#   runtime        ubi10-minimal -> nginx + the dist, non-root
+#
+# Purely additive: ci/Dockerfile still ships a single-container deployment that
+# serves the console itself. Operators opt into the split by running this image
+# and starting aegisd with --no-www.
+#
+# Docker is NOT available in the dev container, so this file is never built
+# locally; CI builds it with Kaniko. Stage 1 is deliberately identical to
+# ci/Dockerfile's frontend stage so the two images share Kaniko cache layers.
+
+ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi10/ubi-minimal:latest
+
+# ============================================================================
+# Stage 1: frontend
+# ============================================================================
+FROM node:22-slim AS frontend-build
+WORKDIR /src/frontend
+
+# Lockfile first so source edits do not re-run npm ci.
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# ============================================================================
+# Stage 2: nginx runtime
+# ============================================================================
+FROM ${RUNTIME_IMAGE} AS runtime
+ARG AEGIS_UID=10001
+
+RUN microdnf install -y --nodocs nginx shadow-utils \
+    && groupadd -g ${AEGIS_UID} aegis \
+    && useradd -u ${AEGIS_UID} -g ${AEGIS_UID} -M -d /usr/share/aegis -s /sbin/nologin aegis \
+    && microdnf remove -y shadow-utils \
+    && microdnf clean all
+
+COPY --from=frontend-build /src/frontend/dist /usr/share/aegis/web
+COPY ci/nginx/console.conf.template /etc/nginx/console.conf.template
+COPY ci/scripts/console-entrypoint.sh /usr/local/bin/console-entrypoint.sh
+
+RUN chmod +x /usr/local/bin/console-entrypoint.sh
+
+# 8080, not 80: the container runs non-root and cannot bind a privileged port.
+EXPOSE 8080
+USER ${AEGIS_UID}
+
+# Where aegisd's API lives, as host:port. The compose default reaches a
+# host-networked aegisd through host.docker.internal.
+ENV AEGIS_API_UPSTREAM=host.docker.internal:8420
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["/usr/bin/curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+
+ENTRYPOINT ["/usr/local/bin/console-entrypoint.sh"]

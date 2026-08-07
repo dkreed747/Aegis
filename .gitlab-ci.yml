@@ -253,6 +253,36 @@ image:build:
         EXTRA_DESTINATIONS: "--destination ${CI_REGISTRY_IMAGE}:latest"
     - if: '$CI_COMMIT_BRANCH'
 
+# The console half of the split deployment: nginx serving the SPA and proxying
+# /api to an aegisd elsewhere. Same tag set as image:build, so the two images
+# are always addressable by matching sha.
+image:build-console:
+  stage: image
+  needs: ["test:web"]
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  script: |
+    set -e
+    mkdir -p /kaniko/.docker
+    AUTH="$(printf "%s:%s" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')"
+    printf '{"auths":{"%s":{"auth":"%s"}}}' "${CI_REGISTRY}" "${AUTH}" > /kaniko/.docker/config.json
+    /kaniko/executor \
+      --context "${CI_PROJECT_DIR}" \
+      --dockerfile "${CI_PROJECT_DIR}/ci/Dockerfile.console" \
+      --destination "${CI_REGISTRY_IMAGE}/console:${CI_COMMIT_SHORT_SHA}" \
+      --destination "${CI_REGISTRY_IMAGE}/console:${CI_COMMIT_REF_SLUG}" \
+      ${EXTRA_DESTINATIONS} \
+      --cache=true --cache-repo "${CI_REGISTRY_IMAGE}/cache"
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      variables:
+        EXTRA_DESTINATIONS: "--destination ${CI_REGISTRY_IMAGE}/console:${CI_COMMIT_TAG} --destination ${CI_REGISTRY_IMAGE}/console:latest"
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables:
+        EXTRA_DESTINATIONS: "--destination ${CI_REGISTRY_IMAGE}/console:latest"
+    - if: '$CI_COMMIT_BRANCH'
+
 # ----------------------------------------------------------------- verify ---
 # The image is the first thing that cannot be validated in the dev container
 # (no Docker there), so these two jobs are the authoritative signal and must
@@ -288,6 +318,40 @@ verify:e2e:
     CYCLONEDDS_URI: "file:///etc/aegis/cyclonedds-loopback.xml"
   script:
     - /opt/aegis/bin/e2e-smoke.sh
+
+verify:console:
+  stage: verify
+  needs: ["image:build-console"]
+  image:
+    name: "${CI_REGISTRY_IMAGE}/console:${CI_COMMIT_SHORT_SHA}"
+    entrypoint: [""]
+  variables:
+    GIT_STRATEGY: none   # no git in the runtime image; see verify:runtime
+    # host.docker.internal does not exist in a CI container and nginx resolves
+    # a literal proxy_pass host at startup, so point it somewhere resolvable
+    # and closed. Nothing listens there, which is what the 502 below asserts.
+    AEGIS_API_UPSTREAM: "127.0.0.1:8420"
+  script: |
+    set -e
+    /usr/local/bin/console-entrypoint.sh --test
+    /usr/local/bin/console-entrypoint.sh &
+    for _ in $(seq 1 30); do
+      curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1 && break
+      sleep 0.5
+    done
+    curl -fsS http://127.0.0.1:8080/ | grep -q '<title>'
+    # The SPA fallback moved from C++ to nginx, so this assertion moves with it.
+    curl -fsS http://127.0.0.1:8080/some/deep/link | grep -q '<title>'
+    # gzip_static actually found precompress.mjs's .gz siblings. Nothing else
+    # tests this, and it fails silently -- the assets just ship uncompressed.
+    ASSET="$(curl -fsS http://127.0.0.1:8080/ | grep -o '/assets/[^"]*\.js' | head -1)"
+    test -n "${ASSET}"
+    curl -fsS -H 'Accept-Encoding: gzip' -o /dev/null -D - "http://127.0.0.1:8080${ASSET}" \
+      | grep -qi '^content-encoding: gzip'
+    # /api has no upstream in this job; a 502 proves the location proxies rather
+    # than falling through to index.html, which is the failure that would make
+    # every API call silently return the SPA.
+    test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/config)" = "502"
 
 verify:package:
   extends: .dev_image

@@ -68,10 +68,10 @@ echo /opt/aegis/lib64 > "${ROOTFS}/etc/ld.so.conf.d/aegis.conf"
 chroot "${ROOTFS}" ldconfig
 
 echo
-echo "== [1/4] aegisd runs against a minimal base"
+echo "== [1/5] aegisd runs against a minimal base"
 chroot "${ROOTFS}" env -i PATH=/usr/bin:/bin /opt/aegis/bin/aegisd --version
 
-echo "== [2/4] no unresolved shared objects"
+echo "== [2/5] no unresolved shared objects"
 for binary in aegisd aegis-vehicle-sim; do
   if chroot "${ROOTFS}" env -i PATH=/usr/bin:/bin ldd "/opt/aegis/bin/${binary}" \
        | grep "not found"; then
@@ -81,13 +81,27 @@ for binary in aegisd aegis-vehicle-sim; do
   echo "   ok: ${binary}"
 done
 
-echo "== [3/4] config files present"
+echo "== [3/5] config files present"
 for f in aegis.yml cyclonedds-container.xml log4cxx.xml; do
   test -f "${ROOTFS}/etc/aegis/${f}" || { echo "FAIL: missing ${f}" >&2; exit 1; }
   echo "   ok: /etc/aegis/${f}"
 done
 
-echo "== [4/4] image size"
+echo "== [4/5] web root matches the image's AEGIS_WEB_ROOT"
+# The single-container image serves the console itself; ci/Dockerfile.console is
+# deliberately out of scope here, since this script validates a shared-library
+# closure and nginx has none. verify:console owns that image.
+WEB_ROOT="${ROOTFS}/opt/aegis/share/aegis/web"
+if [ -d "${WEB_ROOT}" ]; then
+  test -f "${WEB_ROOT}/index.html" \
+    || { echo "FAIL: web root has no index.html" >&2; exit 1; }
+  echo "   ok: /opt/aegis/share/aegis/web/index.html"
+  echo "   note: $(find "${WEB_ROOT}" -name '*.gz' | wc -l) precompressed siblings"
+else
+  echo "   skipped: staged without a web root (see scripts/stage-runtime.sh)"
+fi
+
+echo "== [5/5] image size"
 echo "   base:   $(du -sh "${ROOTFS}" --exclude=opt/aegis | cut -f1)"
 echo "   aegis:  $(du -sh "${ROOTFS}/opt/aegis" | cut -f1)"
 echo "   total:  $(du -sh "${ROOTFS}" | cut -f1)"

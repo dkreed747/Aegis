@@ -118,8 +118,13 @@ int main(int argc, char** argv) {
   if (hasFlag(argc, argv, "--domain")) {
     config.domainId = static_cast<int32_t>(std::atoi(argValue(argc, argv, "--domain", "").c_str()));
   }
+  // --no-www runs API-only, for the split deployment where a separate console
+  // container serves the SPA and reverse-proxies /api here. Without it the only
+  // lever is an empty AEGIS_WEB_ROOT, since --www "" falls through to the env.
   std::string webRoot = argValue(argc, argv, "--www", "");
-  if (webRoot.empty()) {
+  if (hasFlag(argc, argv, "--no-www")) {
+    webRoot.clear();
+  } else if (webRoot.empty()) {
     // The container image sets AEGIS_WEB_ROOT; the flag stays for dev runs.
     const char* webRootEnv = std::getenv("AEGIS_WEB_ROOT");
     if (webRootEnv != nullptr) {

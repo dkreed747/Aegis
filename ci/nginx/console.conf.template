@@ -1,0 +1,89 @@
+# Aegis console: static SPA plus a reverse proxy for /api.
+#
+# @AEGIS_API_UPSTREAM@ is substituted by console-entrypoint.sh at start. A
+# complete nginx.conf rather than a conf.d drop-in: this runs non-root, so the
+# `user` directive and the default /var/... temp paths are both unusable.
+
+worker_processes auto;
+pid /tmp/nginx/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  access_log /dev/stdout;
+
+  client_body_temp_path /tmp/nginx/client;
+  proxy_temp_path /tmp/nginx/proxy;
+  fastcgi_temp_path /tmp/nginx/fastcgi;
+  uwsgi_temp_path /tmp/nginx/uwsgi;
+  scgi_temp_path /tmp/nginx/scgi;
+
+  sendfile on;
+  tcp_nopush on;
+  server_tokens off;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+  # Serves precompress.mjs's .gz siblings verbatim rather than re-compressing.
+  gzip_static on;
+
+  server {
+    listen 8080;
+    server_name _;
+    root /usr/share/aegis/web;
+    index index.html;
+
+    location = /healthz {
+      access_log off;
+      add_header Content-Type text/plain;
+      return 200 "ok\n";
+    }
+
+    # The SSE stream is why most of this block exists. Buffering would hold
+    # frames until a buffer filled, turning a 20 Hz feed into nothing; the
+    # default 60 s read timeout would cut an idle stream mid-mission. aegisd
+    # already sends X-Accel-Buffering: no for proxies that honour it.
+    #
+    # AEGIS_API_UPSTREAM must be a name nginx can resolve AT STARTUP -- a
+    # literal proxy_pass host is resolved once, when the config loads, not per
+    # request. host.docker.internal via extra_hosts and a bare IP both satisfy
+    # that. The robot being unreachable is fine and expected: the name still
+    # resolves, requests 502, and the console shows NO COMMS. A name that does
+    # not resolve at all is what stops nginx from starting.
+    location /api/ {
+      proxy_pass http://@AEGIS_API_UPSTREAM@;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_buffering off;
+      proxy_cache off;
+      proxy_read_timeout 1h;
+      chunked_transfer_encoding off;
+      gzip off;
+    }
+
+    # Hashed filenames, so the content can never change under a given URL.
+    location /assets/ {
+      add_header Cache-Control "public, max-age=31536000, immutable";
+      try_files $uri =404;
+    }
+
+    location = /index.html {
+      add_header Cache-Control "no-cache";
+    }
+
+    # SPA deep links. Replaces the C++ fallback one-for-one; /api never reaches
+    # here because the proxy location above wins on prefix.
+    location / {
+      try_files $uri $uri/ /index.html;
+    }
+  }
+}
