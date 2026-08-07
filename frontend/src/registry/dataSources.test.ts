@@ -140,7 +140,7 @@ describe('summarizeDataSources', () => {
     const summary = summarizeDataSources(joinDataSources([configTopic('GlobalPose')], health));
 
     // THEN: the ratio describes only what Aegis reads; the rest are counted apart
-    expect(summary).toEqual({ fresh: 1, total: 1, others: 3 });
+    expect(summary).toEqual({ fresh: 1, total: 1, notProvided: 0, others: 3 });
   });
 
   it('does not count a configured topic as fresh unless it is live', () => {
@@ -160,6 +160,33 @@ describe('summarizeDataSources', () => {
     );
 
     // THEN: only the live one is fresh
-    expect(summary).toEqual({ fresh: 1, total: 3, others: 0 });
+    expect(summary).toEqual({ fresh: 1, total: 3, notProvided: 0, others: 0 });
+  });
+
+  it('does not hold topics this vehicle never publishes against the ratio', () => {
+    // GIVEN: the shape a real autopilot produces -- three live SA topics, four
+    // topics it simply does not implement, and a crowded bus
+    const configured = ['GlobalPose', 'Speed', 'Velocity', 'ObjectiveExecution', 'SASStatus'];
+    const health: HealthTopicRow[] = [
+      { id: 'GlobalPose', liveness: 'LIVE', stale: false, ageMs: 0 },
+      { id: 'Speed', liveness: 'LIVE', stale: false, ageMs: 0 },
+      { id: 'Velocity', liveness: 'LIVE', stale: false, ageMs: 0 },
+      { id: 'ObjectiveExecution', liveness: 'NEVER_SEEN', stale: true },
+      { id: 'SASStatus', liveness: 'NEVER_SEEN', stale: true },
+      { id: 'LogReport', configured: false, liveness: 'LIVE', stale: false, ageMs: 3 },
+    ];
+
+    // WHEN: summarized
+    const summary = summarizeDataSources(
+      joinDataSources(
+        configured.map((id) => configTopic(id)),
+        health,
+      ),
+    );
+
+    // THEN: 3/3, not 3/5. A vehicle that does not implement a topic is not a
+    // vehicle that is failing to deliver it, and a permanently red headline
+    // indicator on a healthy stack is the defect this whole pass exists to fix.
+    expect(summary).toEqual({ fresh: 3, total: 3, notProvided: 2, others: 1 });
   });
 });

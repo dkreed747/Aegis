@@ -59,9 +59,13 @@ export function DataSourcesPopover() {
           </div>
         ))}
       </div>
-      {summary.others > 0 && (
+      {(summary.others > 0 || summary.notProvided > 0) && (
         <div className={styles.footer} data-testid="sources-others">
-          {summary.others} other {summary.others === 1 ? 'topic' : 'topics'} on the bus
+          {summary.notProvided > 0 &&
+            `${summary.notProvided} not provided by this vehicle, excluded from the count`}
+          {summary.notProvided > 0 && summary.others > 0 && ' · '}
+          {summary.others > 0 &&
+            `${summary.others} other ${summary.others === 1 ? 'topic' : 'topics'} on the bus`}
         </div>
       )}
     </Popover>

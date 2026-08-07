@@ -16,6 +16,11 @@ export interface DataSourceRow {
 export interface DataSourceSummary {
   fresh: number;
   total: number;
+  //! Configured, but nothing on the bus publishes it. A deployment statement,
+  //! not a vehicle fault, so it is counted apart rather than held against the
+  //! ratio — otherwise a healthy stack reads as mostly broken purely because
+  //! Aegis asks for more topics than this vehicle provides.
+  notProvided: number;
   //! Discovered on the bus but not configured — counted apart so the headline
   //! ratio describes only topics Aegis actually reads.
   others: number;
@@ -88,10 +93,18 @@ export function joinDataSources(
 export function summarizeDataSources(rows: readonly DataSourceRow[]): DataSourceSummary {
   let fresh = 0;
   let total = 0;
+  let notProvided = 0;
   let others = 0;
   for (const row of rows) {
     if (!row.configured) {
       others += 1;
+      continue;
+    }
+    // A topic with no writer and no sample is absent, not failing. A topic that
+    // once delivered and stopped classifies as 'stale' and IS counted, so a
+    // vehicle going away still shows red.
+    if (row.status === 'notProvided' || row.status === 'unsupported') {
+      notProvided += 1;
       continue;
     }
     total += 1;
@@ -99,5 +112,5 @@ export function summarizeDataSources(rows: readonly DataSourceRow[]): DataSource
       fresh += 1;
     }
   }
-  return { fresh, total, others };
+  return { fresh, total, notProvided, others };
 }

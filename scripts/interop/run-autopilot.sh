@@ -7,7 +7,13 @@
 #
 #   scripts/interop/run-autopilot.sh [--domain N] [--port N] [--console-port N]
 #                                    [--phase telemetry|zones|mission|all]
-#                                    [--keep-alive] [--autopilot-dir DIR]
+#                                    [--keep-alive] [--www DIR]
+#                                    [--autopilot-dir DIR]
+#
+# For the usability pass, serve the console from the daemon and leave it up:
+#   (cd frontend && npm run build)
+#   scripts/interop/run-autopilot.sh --keep-alive --www frontend/dist
+#   # then open http://127.0.0.1:8478/
 set -uo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -17,6 +23,7 @@ PORT=8478
 CONSOLE_PORT=8081
 PHASE=all
 KEEP_ALIVE=0
+WEB_ROOT=""
 AUTOPILOT_DIR="${AUTOPILOT_DIR:-/workspace/projects/autopilot}"
 
 while [ $# -gt 0 ]; do
@@ -26,6 +33,7 @@ while [ $# -gt 0 ]; do
     --console-port) CONSOLE_PORT="$2"; shift 2 ;;
     --phase) PHASE="$2"; shift 2 ;;
     --keep-alive) KEEP_ALIVE=1; shift ;;
+    --www) WEB_ROOT="$2"; shift 2 ;;
     --autopilot-dir) AUTOPILOT_DIR="$2"; shift 2 ;;
     *) echo "unknown flag: $1" >&2; exit 2 ;;
   esac
@@ -89,8 +97,21 @@ fi
 pass "autopilot and mission_console are up on domain ${DOMAIN}"
 
 section "starting aegisd"
+# --www turns --keep-alive into a browsable console against real autopilot
+# data, which is what the usability pass needs. Serving the built SPA from the
+# daemon also exercises the SPA-fallback and precompressed-asset paths.
+WWW_ARGS=()
+if [ -n "${WEB_ROOT}" ]; then
+  if [ ! -f "${WEB_ROOT}/index.html" ]; then
+    echo "--www ${WEB_ROOT} has no index.html (cd frontend && npm run build)" >&2
+    exit 2
+  fi
+  WWW_ARGS=(--www "${WEB_ROOT}")
+  echo "  serving the console from ${WEB_ROOT}"
+fi
 startBg "${AEGIS_ROOT}/build/backend/aegisd" \
   --config "${AEGIS_ROOT}/config/aegis.yml" --bind 127.0.0.1 --port "${PORT}" --domain "${DOMAIN}" \
+  "${WWW_ARGS[@]}" \
   > "${WORK}/aegisd.log" 2>&1 >/dev/null
 if ! waitForUrl "http://127.0.0.1:${PORT}/healthz" 60; then
   echo "aegisd never came up; log:" >&2
