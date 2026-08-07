@@ -344,7 +344,10 @@ verify:runtime:
     # cache reporting the previous version is exactly the drift lint:version
     # cannot see, because it reads the source tree rather than the artifact.
     - /opt/aegis/bin/aegisd --version
-    - test "$(/opt/aegis/bin/aegisd --version)" = "aegisd ${AEGIS_VERSION}"
+    # tail -1: log4cxx initialises at static-init time and prints ~20 lines of
+    # logger banner to stdout before main runs, so the version is the last line
+    # rather than the only one.
+    - test "$(/opt/aegis/bin/aegisd --version 2>/dev/null | tail -1)" = "aegisd ${AEGIS_VERSION}"
     # No unresolved shared objects: proves collect-runtime-libs.sh caught the
     # whole closure, including gcc-toolset-15's libstdc++.
     - "! ldd /opt/aegis/bin/aegisd | grep 'not found'"
