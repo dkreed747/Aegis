@@ -1,4 +1,4 @@
-import { reduceConnection } from '@/transport/ConnectionMachine';
+import { isLinkPending, reduceConnection } from '@/transport/ConnectionMachine';
 import type { ConnEffect, ConnEventType, ConnState } from '@/transport/ConnectionMachine';
 
 const STATES: ConnState[] = [
@@ -8,6 +8,7 @@ const STATES: ConnState[] = [
   'live',
   'stalled',
   'reconnecting',
+  'offline',
 ];
 
 type Row = [ConnState, ConnEventType, ConnState, ConnEffect[]];
@@ -44,6 +45,13 @@ describe('reduceConnection', () => {
       ['live', 'ES_ERROR', 'reconnecting', []],
       ['stalled', 'ES_ERROR', 'reconnecting', []],
       ['reconnecting', 'ES_ERROR', 'reconnecting', []],
+      ['connecting', 'LINK_TIMEOUT', 'offline', []],
+      ['awaitingHello', 'LINK_TIMEOUT', 'offline', []],
+      ['reconnecting', 'LINK_TIMEOUT', 'offline', []],
+      ['stalled', 'LINK_TIMEOUT', 'offline', []],
+      ['offline', 'ES_OPEN', 'awaitingHello', []],
+      ['offline', 'HELLO', 'live', [{ type: 'resync' }]],
+      ['offline', 'TICK', 'live', []],
     ];
 
     for (const [state, event, nextState, effects] of rows) {
@@ -95,6 +103,14 @@ describe('reduceConnection', () => {
       ['reconnecting', 'CONNECT'],
       ['reconnecting', 'TICK'],
       ['reconnecting', 'WATCHDOG_TIMEOUT'],
+      ['idle', 'LINK_TIMEOUT'],
+      ['live', 'LINK_TIMEOUT'],
+      ['offline', 'LINK_TIMEOUT'],
+      ['offline', 'CONNECT'],
+      ['offline', 'WATCHDOG_TIMEOUT'],
+      // EventSource retries on its own cadence while out of range; each failed
+      // attempt must not bounce the chip back to CONNECTING.
+      ['offline', 'ES_ERROR'],
     ];
 
     for (const [state, event] of ignored) {
@@ -104,5 +120,15 @@ describe('reduceConnection', () => {
       // THEN: the state is unchanged and no effects fire
       expect({ state, event, result }).toEqual({ state, event, result: { state, effects: [] } });
     }
+  });
+
+  it('treats stalled as link-pending so a silently hung socket still escalates', () => {
+    // GIVEN: every state
+    // WHEN: asked whether the link timer should run
+    // THEN: only the states where we expect data and have none are pending.
+    // stalled matters most: out-of-range TCP hangs without ever firing onerror,
+    // so reconnecting is never reached and the chip would sit on STALLED forever.
+    const pending = STATES.filter((state) => isLinkPending(state));
+    expect(pending).toEqual(['connecting', 'awaitingHello', 'stalled', 'reconnecting']);
   });
 });

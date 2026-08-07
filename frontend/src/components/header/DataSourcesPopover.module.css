@@ -37,10 +37,6 @@
   padding: 4px 12px;
 }
 
-.unconfigured {
-  opacity: 0.55;
-}
-
 .dot {
   flex: none;
   width: 6px;
@@ -54,6 +50,14 @@
 
 .dotRed {
   background: var(--red);
+}
+
+.dotAmber {
+  background: var(--amber);
+}
+
+.dotGrey {
+  background: var(--faint);
 }
 
 .topic {
@@ -81,7 +85,20 @@
   color: var(--red);
 }
 
-.notDecoded {
+.note {
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.noteAlarm {
+  font-size: 10.5px;
+  color: var(--red);
+}
+
+.footer {
+  padding: 6px 12px 2px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
   font-size: 10.5px;
   color: var(--faint);
 }

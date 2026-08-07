@@ -55,7 +55,7 @@ describe('DataSourcesPopover', () => {
     useStore.setState({ config: CONFIG, health: HEALTH });
   });
 
-  it('renders header, hint and one row per joined topic', () => {
+  it('renders header, hint and one row per configured topic', () => {
     // GIVEN: config topics and health rows in the store
     // WHEN: the popover renders
     render(<DataSourcesPopover />);
@@ -64,20 +64,37 @@ describe('DataSourcesPopover', () => {
     expect(screen.getByText('DATA SOURCES')).toBeInTheDocument();
     expect(screen.getByText('age since last sample')).toBeInTheDocument();
 
-    // THEN: configured topics come first, discovered-unconfigured last
+    // THEN: configured topics are listed by name
     expect(screen.getByText('GlobalPose')).toBeInTheDocument();
-    expect(screen.getByText('MysteryTopic')).toBeInTheDocument();
+    expect(screen.getByText('Speed')).toBeInTheDocument();
   });
 
-  it('shows an em dash for configured topics never seen', () => {
-    // GIVEN: GlobalPose configured but NEVER_SEEN
+  it('says not provided for a configured topic with no writer behind it', () => {
+    // GIVEN: GlobalPose configured, NEVER_SEEN, with no writer
     render(<DataSourcesPopover />);
 
     // WHEN: its row is inspected
     const row = screen.getByTestId('source-GlobalPose');
 
-    // THEN: the age cell is the em dash
-    expect(within(row).getByText('—')).toBeInTheDocument();
+    // THEN: it reads not provided rather than showing a bare red dash
+    expect(within(row).getByText('not provided')).toBeInTheDocument();
+  });
+
+  it('says awaiting first sample when a writer is matched but silent', () => {
+    // GIVEN: a configured topic whose writer is matched but has sent nothing
+    useStore.setState({
+      health: {
+        ...HEALTH,
+        topics: [{ id: 'GlobalPose', liveness: 'NEVER_SEEN', stale: true, writers: 1 }],
+      },
+    });
+
+    // WHEN: the popover renders
+    render(<DataSourcesPopover />);
+
+    // THEN: the row distinguishes a silent writer from an absent one
+    const row = screen.getByTestId('source-GlobalPose');
+    expect(within(row).getByText('awaiting first sample')).toBeInTheDocument();
   });
 
   it('shows not decoded for unsupported topics instead of an age', () => {
@@ -103,14 +120,13 @@ describe('DataSourcesPopover', () => {
     expect(within(row).getByText('0.04 s')).toBeInTheDocument();
   });
 
-  it('lists unconfigured discovered topics with their age', () => {
+  it('collapses discovered-but-unconfigured topics into a count', () => {
     // GIVEN: MysteryTopic discovered on the bus but not configured
     render(<DataSourcesPopover />);
 
-    // WHEN: its row is inspected
-    const row = screen.getByTestId('source-MysteryTopic');
-
-    // THEN: it appears with its own age
-    expect(within(row).getByText('0.12 s')).toBeInTheDocument();
+    // WHEN: the list is inspected
+    // THEN: it is summarized in the footer, not listed as a source Aegis reads
+    expect(screen.queryByTestId('source-MysteryTopic')).toBeNull();
+    expect(screen.getByTestId('sources-others')).toHaveTextContent('1 other topic on the bus');
   });
 });

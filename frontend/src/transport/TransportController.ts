@@ -7,7 +7,7 @@ import { breadcrumbs } from '@/telemetry/breadcrumb';
 import type { BreadcrumbAccumulator } from '@/telemetry/breadcrumb';
 import { telemetryBus } from '@/telemetry/TelemetryBus';
 import type { TelemetryBus } from '@/telemetry/TelemetryBus';
-import { reduceConnection } from '@/transport/ConnectionMachine';
+import { isLinkPending, reduceConnection } from '@/transport/ConnectionMachine';
 import type { ConnEffect, ConnEventType, ConnState } from '@/transport/ConnectionMachine';
 import type { DataSource, TransportNotice } from '@/transport/DataSource';
 import { ReplayDataSource } from '@/transport/ReplayDataSource';
@@ -18,6 +18,8 @@ import type { HelloRaw, ParsedHello } from '@/transport/wire';
 const VEHICLE_POLL_MS = 5000;
 const MIN_WATCHDOG_MS = 3000;
 const WATCHDOG_TICKS = 5;
+const MIN_LINK_TIMEOUT_MS = 15000;
+const LINK_TIMEOUT_HEARTBEATS = 2;
 
 export interface TransportControllerDeps {
   source: DataSource;
@@ -38,6 +40,10 @@ export class TransportController {
   private connState: ConnState = 'idle';
   private hello: ParsedHello | null = null;
   private watchdogId: number | null = null;
+  private linkTimerId: number | null = null;
+  // Tracked here rather than in the store: ticks arrive at 20 Hz and a store
+  // write per tick would re-render the whole console.
+  private lastContactMs: number | null = null;
   private pollId: number | null = null;
   private readonly sourceUnsubscribers: (() => void)[] = [];
   private started = false;
@@ -133,6 +139,7 @@ export class TransportController {
       source.on('tick', (tick) => {
         this.bus.pushTick(tick);
         this.crumbs.push(this.bus.latestPose.lat, this.bus.latestPose.lon, tick.t);
+        this.lastContactMs = Date.now();
         this.resetWatchdog();
         this.dispatch('TICK');
       }),
@@ -186,9 +193,24 @@ export class TransportController {
     if (state !== this.connState) {
       this.connState = state;
       this.store.getState().setConnState(state);
+      this.onStateEntered(state);
     }
     for (const effect of effects) {
       this.runEffect(effect);
+    }
+  }
+
+  private onStateEntered(state: ConnState): void {
+    if (state === 'offline') {
+      this.clearLinkTimer();
+      this.store.getState().setLinkDown(Date.now(), this.lastContactMs);
+      return;
+    }
+    this.store.getState().clearLinkDown();
+    if (isLinkPending(state)) {
+      this.startLinkTimer();
+    } else {
+      this.clearLinkTimer();
     }
   }
 
@@ -197,10 +219,12 @@ export class TransportController {
       void this.resync();
     } else {
       this.clearWatchdog();
+      this.clearLinkTimer();
       this.activeSource.disconnect();
       this.bus.clear();
       this.crumbs.clear();
       this.hello = null;
+      this.lastContactMs = null;
       const state = this.store.getState();
       state.clearSession();
       state.clearMission();
@@ -317,6 +341,30 @@ export class TransportController {
     if (this.watchdogId !== null) {
       window.clearTimeout(this.watchdogId);
       this.watchdogId = null;
+    }
+  }
+
+  private linkTimeoutMs(): number {
+    const heartbeatMs = this.hello?.heartbeatMs ?? 0;
+    return Math.max(MIN_LINK_TIMEOUT_MS, LINK_TIMEOUT_HEARTBEATS * heartbeatMs);
+  }
+
+  // Deliberately not restarted while already pending: the clock runs from the
+  // moment data stopped, not from each hop between reconnect states.
+  private startLinkTimer(): void {
+    if (this.linkTimerId !== null) {
+      return;
+    }
+    this.linkTimerId = window.setTimeout(() => {
+      this.linkTimerId = null;
+      this.dispatch('LINK_TIMEOUT');
+    }, this.linkTimeoutMs());
+  }
+
+  private clearLinkTimer(): void {
+    if (this.linkTimerId !== null) {
+      window.clearTimeout(this.linkTimerId);
+      this.linkTimerId = null;
     }
   }
 }

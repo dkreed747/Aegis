@@ -1,13 +1,47 @@
 import type { ConfigTopicRow, HealthTopicRow } from '@/transport/wire';
 
+// 'notProvided' and 'unsupported' are not faults: nothing on the bus publishes
+// the topic, or we cannot decode its type. Collapsing them into the same red
+// dot as 'stale' is what made the popover unreadable against a real stack.
+export type DataSourceStatus =
+  'live' | 'stale' | 'awaiting' | 'qosMismatch' | 'notProvided' | 'unsupported';
+
 export interface DataSourceRow {
   id: string;
   configured: boolean;
-  live: boolean;
-  neverSeen: boolean;
-  unsupported: boolean;
-  stale: boolean;
+  status: DataSourceStatus;
   ageMs: number | null;
+}
+
+export interface DataSourceSummary {
+  fresh: number;
+  total: number;
+  //! Discovered on the bus but not configured — counted apart so the headline
+  //! ratio describes only topics Aegis actually reads.
+  others: number;
+}
+
+function classify(
+  unsupportedByConfig: boolean,
+  health: HealthTopicRow | undefined,
+): DataSourceStatus {
+  const liveness = health?.liveness;
+  if (unsupportedByConfig || liveness === 'UNSUPPORTED_TYPE') {
+    return 'unsupported';
+  }
+  if (liveness === 'LIVE') {
+    return 'live';
+  }
+  if (liveness === 'WRITER_PRESENT_NOT_MATCHED') {
+    return 'qosMismatch';
+  }
+  if ((health?.samples ?? 0) > 0 || health?.ageMs !== undefined) {
+    return 'stale';
+  }
+  if ((health?.writers ?? 0) > 0 || (health?.discoveredWriters ?? 0) > 0) {
+    return 'awaiting';
+  }
+  return 'notProvided';
 }
 
 function makeRow(
@@ -16,14 +50,10 @@ function makeRow(
   unsupportedByConfig: boolean,
   health: HealthTopicRow | undefined,
 ): DataSourceRow {
-  const liveness = health?.liveness;
   return {
     id,
     configured,
-    live: liveness === 'LIVE',
-    neverSeen: health === undefined || liveness === 'NEVER_SEEN' || health.ageMs === undefined,
-    unsupported: unsupportedByConfig || liveness === 'UNSUPPORTED_TYPE',
-    stale: health?.stale ?? true,
+    status: classify(unsupportedByConfig, health),
     ageMs: health?.ageMs ?? null,
   };
 }
@@ -50,4 +80,24 @@ export function joinDataSources(
     }
   }
   return rows;
+}
+
+// The wire's own health.fresh/health.total span every discovered topic, which
+// against a full autonomy stack reads far healthier than the truth. Count only
+// what Aegis is configured to read.
+export function summarizeDataSources(rows: readonly DataSourceRow[]): DataSourceSummary {
+  let fresh = 0;
+  let total = 0;
+  let others = 0;
+  for (const row of rows) {
+    if (!row.configured) {
+      others += 1;
+      continue;
+    }
+    total += 1;
+    if (row.status === 'live') {
+      fresh += 1;
+    }
+  }
+  return { fresh, total, others };
 }

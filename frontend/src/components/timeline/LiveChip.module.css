@@ -16,6 +16,16 @@
   color: var(--amber);
 }
 
+.offline {
+  color: var(--red);
+}
+
+.elapsed {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
 .dot {
   width: 6px;
   height: 6px;

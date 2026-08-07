@@ -12,3 +12,9 @@
   overflow: hidden;
   background: var(--map-bg);
 }
+
+/* Dimmed, never hidden: last-known position is the most useful thing on screen
+   during an outage. The banner says why it is not moving. */
+.lastKnown {
+  filter: saturate(0.55) brightness(0.82);
+}

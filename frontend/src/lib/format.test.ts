@@ -4,6 +4,7 @@ import {
   fmtChannelValue,
   fmtClockZ,
   fmtCoord,
+  fmtElapsed,
   fmtElevation,
   fmtEtaZ,
   fmtHeading,
@@ -119,5 +120,34 @@ describe('fmtElevation', () => {
     // WHEN: formatted
     // THEN: at most 1 decimal with trailing .0 stripped, suffixed per reference frame
     expect(fmtElevation(input)).toBe(expected);
+  });
+});
+
+describe('fmtElapsed', () => {
+  it('pads to MM:SS below an hour', () => {
+    // GIVEN: durations under an hour
+    // WHEN: formatted
+    // THEN: minutes and seconds are both two digits
+    expect(fmtElapsed(0)).toBe('00:00');
+    expect(fmtElapsed(5_000)).toBe('00:05');
+    expect(fmtElapsed(90_000)).toBe('01:30');
+    expect(fmtElapsed(3_599_000)).toBe('59:59');
+  });
+
+  it('grows to H:MM:SS past an hour rather than overflowing minutes', () => {
+    // GIVEN: durations of an hour or more
+    // WHEN: formatted
+    // THEN: an hours field appears
+    expect(fmtElapsed(3_600_000)).toBe('1:00:00');
+    expect(fmtElapsed(7_385_000)).toBe('2:03:05');
+  });
+
+  it('returns an em dash for absent or negative durations', () => {
+    // GIVEN: no duration, or a clock that moved backwards
+    // WHEN: formatted
+    // THEN: nothing is claimed
+    expect(fmtElapsed(null)).toBe('—');
+    expect(fmtElapsed(undefined)).toBe('—');
+    expect(fmtElapsed(-1)).toBe('—');
   });
 });

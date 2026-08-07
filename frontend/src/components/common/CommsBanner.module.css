@@ -1,0 +1,36 @@
+.banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 14px;
+  background: color-mix(in srgb, var(--red) 18%, var(--surface));
+  border-bottom: 1px solid var(--red);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 2s infinite;
+}
+
+.headline {
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.detail {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.note {
+  margin-left: auto;
+  color: var(--muted);
+}

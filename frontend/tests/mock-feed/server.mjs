@@ -72,8 +72,15 @@ function nextTickFrames() {
 
 const streams = new Set();
 let ticksSinceHealth = 0;
+// Test hook: hold every open stream but stop writing to it. This is what an
+// out-of-comms robot actually looks like -- the socket never errors, it just
+// goes quiet -- and it is the case a client-side reconnect cannot detect.
+let muted = false;
 
 setInterval(() => {
+  if (muted) {
+    return;
+  }
   const batch = nextTickFrames();
   ticksSinceHealth += 1;
   if (ticksSinceHealth >= HEALTH_EVERY_TICKS) {
@@ -128,6 +135,11 @@ const server = createServer((req, res) => {
   const path = url.pathname;
   if (path === '/healthz') {
     sendJson(res, { status: 'ok' });
+    return;
+  }
+  if (path === '/__control/mute' || path === '/__control/unmute') {
+    muted = path === '/__control/mute';
+    sendJson(res, { muted });
     return;
   }
   if (path === '/api/v1/config') {

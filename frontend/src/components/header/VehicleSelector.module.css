@@ -75,6 +75,10 @@
   color: var(--faint);
 }
 
+.unknown {
+  color: var(--red);
+}
+
 .empty {
   padding: 7px 9px;
   font-size: 11.5px;

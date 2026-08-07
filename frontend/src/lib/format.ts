@@ -7,6 +7,20 @@ export function fmtAge(seconds: number | null | undefined): string {
   return seconds < 1 ? `${seconds.toFixed(2)} s` : `${seconds.toFixed(1)} s`;
 }
 
+// MM:SS, or HH:MM:SS past an hour. Outages are read as durations, not clock times.
+export function fmtElapsed(ms: number | null | undefined): string {
+  if (ms == null || ms < 0) {
+    return EM_DASH;
+  }
+  const total = Math.floor(ms / 1000);
+  const seconds = String(total % 60).padStart(2, '0');
+  const minutes = String(Math.floor(total / 60) % 60).padStart(2, '0');
+  if (total < 3600) {
+    return `${minutes}:${seconds}`;
+  }
+  return `${String(Math.floor(total / 3600))}:${minutes}:${seconds}`;
+}
+
 function fmtFixed(v: number | null | undefined, digits: number): string {
   return v == null ? EM_DASH : v.toFixed(digits);
 }
