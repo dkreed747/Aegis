@@ -52,6 +52,36 @@ lint:format:
     - git ls-files '*.cpp' '*.hpp' | grep -vE '^(third-party|umaa-cpp)/'
         | xargs -r clang-format --style=file --dry-run --Werror
 
+# Version drift is silent and only surfaces at a tag, when it is most expensive.
+# main.cpp takes AEGIS_VERSION from the CMake project version, so the daemon
+# cannot drift by construction; package.json is the one that can.
+lint:version:
+  extends: .dev_image
+  stage: lint
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - |
+      set -e
+      CMAKE_VERSION="$(sed -n 's/^project(aegis VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+      WEB_VERSION="$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' frontend/package.json | head -1)"
+      echo "CMakeLists.txt      ${CMAKE_VERSION}"
+      echo "frontend/package.json ${WEB_VERSION}"
+      test -n "${CMAKE_VERSION}" || { echo "FAIL: no version in CMakeLists.txt" >&2; exit 1; }
+      test "${CMAKE_VERSION}" = "${WEB_VERSION}" \
+        || { echo "FAIL: version drift between CMakeLists.txt and frontend/package.json" >&2; exit 1; }
+      # On a tag, the tag itself is the third source that must agree.
+      if [ -n "${CI_COMMIT_TAG}" ]; then
+        echo "tag                 ${CI_COMMIT_TAG}"
+        test "v${CMAKE_VERSION}" = "${CI_COMMIT_TAG}" \
+          || { echo "FAIL: tag ${CI_COMMIT_TAG} does not match version ${CMAKE_VERSION}" >&2; exit 1; }
+      fi
+      # Hand the agreed version to verify:runtime, which has no source tree.
+      echo "AEGIS_VERSION=${CMAKE_VERSION}" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+
 lint:xml:
   extends: .dev_image
   stage: lint
@@ -119,6 +149,10 @@ test:web:
     - cd frontend
     - npm ci
     - npm run lint
+    # A line here rather than a job: a separate job pays another npm ci for ~10 s
+    # of tsc. `build` already typechecks the app, so the real gap this closes is
+    # tests/e2e, which is how a red spec's TypeScript went unnoticed.
+    - npm run typecheck
     - npm run test:unit
     - npm run build
   artifacts:
@@ -144,11 +178,16 @@ mirror:e2e-image:
     - skopeo copy --dest-creds "gitlab-ci-token:${CI_JOB_TOKEN}"
         docker://mcr.microsoft.com/playwright:v1.62.1-noble
         docker://${CI_REGISTRY_IMAGE}/playwright:v1.62.1-noble
+  # No `when: manual` fallback. A manual job that never runs SKIPS the jobs that
+  # need it, even with optional/allow_failure -- which silently skipped
+  # test:web-e2e on every pipeline that did not touch these two files. With only
+  # a `changes` rule the job is absent from those pipelines instead, and
+  # `optional: true` below then lets the suite run against the already-mirrored
+  # image. Re-mirror by touching this file.
   rules:
     - changes:
         - .gitlab-ci.yml
         - frontend/package.json
-    - when: manual
 
 test:web-e2e:
   stage: test
@@ -289,7 +328,11 @@ image:build-console:
 # run on every branch, not just the default one.
 verify:runtime:
   stage: verify
-  needs: ["image:build"]
+  needs:
+    - "image:build"
+    # Carries AEGIS_VERSION via dotenv, so the pin below has one source.
+    - job: "lint:version"
+      artifacts: true
   image:
     name: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
     entrypoint: [""]
@@ -299,7 +342,11 @@ verify:runtime:
     # needs the repo: everything under test is baked into the image.
     GIT_STRATEGY: none
   script:
+    # Pinned, not just exit-code checked: an image built from a stale layer
+    # cache reporting the previous version is exactly the drift lint:version
+    # cannot see, because it reads the source tree rather than the artifact.
     - /opt/aegis/bin/aegisd --version
+    - test "$(/opt/aegis/bin/aegisd --version)" = "aegisd ${AEGIS_VERSION}"
     # No unresolved shared objects: proves collect-runtime-libs.sh caught the
     # whole closure, including gcc-toolset-15's libstdc++.
     - "! ldd /opt/aegis/bin/aegisd | grep 'not found'"
